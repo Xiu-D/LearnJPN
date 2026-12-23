@@ -1,7 +1,9 @@
+import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { STAGES, UNITS, WORDS, type Script, type Stage, type Unit } from '../data/course'
 import { SONGS, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
+import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
 import { getState, isOpen, nextUnit, parse, reset, setState, stagesDone, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
@@ -14,11 +16,11 @@ type Start = (p: Plan) => void
 const SCRIPT = { h: '平假名', k: '片假名' } as const
 const lesson = (unit: Unit, stage: Stage): Plan => {
   const s = getState()
-  return { title: `${unit.name}${STAGES[stage]}`, unit, stage, list: buildLesson(unit, stage, s.words, Math.random, s.cards) }
+  return { title: `${unit.name}${STAGES[stage]}`, unit, stage, list: buildLesson(unit, stage, s.words, Math.random, s.cards, canHear) }
 }
 
 const touchDevice = () => matchMedia('(pointer: coarse)').matches
-const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+const installed = () => Capacitor.isNativePlatform() || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
 export function Learn({ start, picked, setPicked }: { start: Start; picked: string | null; setPicked: (id: string) => void }) {
   const s = useStore()
@@ -449,6 +451,12 @@ function Settings({ onClose }: { onClose: () => void }) {
         )}
         <p aria-live="polite">{note}</p>
       </fieldset>
+      {canHear && (
+        <section className="credits">
+          <h3>語音辨識</h3>
+          <p>「說」的練習由 iPhone 內建的語音辨識判斷。手機能自己辨識時，錄音不會離開手機；不能的話，會傳給 Apple 處理。</p>
+        </section>
+      )}
       <section className="credits">
         <h3>素材來源</h3>
         <p>

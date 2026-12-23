@@ -13,7 +13,8 @@ export type Exercise =
   /** `heard`: dictation, so it grades listening rather than writing. */
   | { t: 'write'; ch: string; level: Level; heard?: boolean }
   | { t: 'order'; answer: string[]; tiles: string[]; word?: string }
-  | { t: 'speak'; word: string }
+  /** `recall`: only the picture is shown, so the word has to come from memory. */
+  | { t: 'speak'; word: string; recall?: boolean }
 
 export type Rng = () => number
 
@@ -69,7 +70,8 @@ function notInOrder(list: string[], rng: Rng) {
   return out
 }
 
-export function buildLesson(unit: Unit, stage: Stage, seen: Record<string, number>, rng: Rng, cards: Cards = {}): Exercise[] {
+/** `hears`: the device can recognise speech, so words can be asked for out loud. */
+export function buildLesson(unit: Unit, stage: Stage, seen: Record<string, number>, rng: Rng, cards: Cards = {}, hears = false): Exercise[] {
   const path = unitsThrough(unit)
   const row = unit.kana.map((k) => k.ch)
   const older = path.slice(0, -1).flatMap((u) => u.kana.map((k) => k.ch))
@@ -113,6 +115,7 @@ export function buildLesson(unit: Unit, stage: Stage, seen: Record<string, numbe
     for (const w of shuffle(group, rng)) out.push(choice(rng() < 0.5 ? 'word-picture' : 'sound-picture', w, pictures(w, picturePool, rng)))
   }
   for (const w of words.slice(0, 2)) out.push({ t: 'speak', word: w })
+  if (hears) for (const w of words.slice(2).filter((x) => x.length > 1)) out.push({ t: 'speak', word: w, recall: true })
   out.push(karuta(row, older, 9, Math.min(7, known.length), rng))
   return out
 }

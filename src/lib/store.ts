@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { KANA, UNITS, type Unit } from '../data/course'
+import { KEY, keepCopy } from './keep'
 import { SKILLS, cardId, dayNumber, grade, type Cards, type Skill } from './srs'
 
 export interface State {
@@ -16,7 +17,6 @@ export interface State {
   hideInstall: boolean
 }
 
-const KEY = 'learnjpn'
 const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, voice: 'phone', openAll: false, hideInstall: false })
 
 const isCard = (id: string) => {
@@ -58,7 +58,9 @@ export const getState = () => state
 export function setState(change: Partial<State> | ((s: State) => Partial<State>)) {
   state = { ...state, ...(typeof change === 'function' ? change(state) : change) }
   try {
-    localStorage.setItem(KEY, JSON.stringify(state))
+    const text = JSON.stringify(state)
+    keepCopy(text)
+    localStorage.setItem(KEY, text)
   } catch {
     // Storage is full or blocked: the session still works, it just is not kept.
   }

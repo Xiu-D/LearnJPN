@@ -9,6 +9,8 @@ if (shots) mkdirSync(shots, { recursive: true })
 const read = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
 const strokes = read('src/data/strokes.gen.json')
 const kana = read('content/kana.json')
+const idOf = Object.fromEntries(Object.entries(kana.kana).flatMap(([id, k]) => [[k.h, id], [k.k, id]]))
+const clipId = (w) => [...w].map((c) => idOf[c] ?? 'long').join('-')
 const words = Object.values(read('content/words.json')).flatMap((s) => Object.values(s).flat())
 
 const server = await preview({ preview: { port: 4199, strictPort: true }, logLevel: 'error' })
@@ -17,9 +19,10 @@ const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream',
 const problems = []
 const check = (ok, what) => ok || problems.push(what)
 
-async function open(name, options = {}, state) {
+async function open(name, options = {}, state, init, arg) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1, permissions: ['microphone'], ...options })
   if (state) await ctx.addInitScript((s) => localStorage.getItem('learnjpn') ?? localStorage.setItem('learnjpn', s), JSON.stringify({ v: 1, hideInstall: true, ...state }))
+  if (init) await ctx.addInitScript(init, arg)
   const page = await ctx.newPage()
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && problems.push(`${name}: ${m.text()}`))
@@ -54,7 +57,7 @@ async function play(page, shot, wrongAt = -1) {
     const now = await page.locator('.exercise').getAttribute('data-ex')
     const step = await page.locator('progress').getAttribute('value')
     const ex = JSON.parse(now)
-    const kind = `${ex.t}${ex.mode ?? ''}${ex.level ?? ''}`
+    const kind = `${ex.t}${ex.mode ?? ''}${ex.level ?? ''}${ex.recall ? 'recall' : ''}`
     if (!seen.has(kind)) {
       seen.add(kind)
       await page.waitForTimeout(ex.t === 'meet' ? 2600 : 250)
@@ -64,11 +67,14 @@ async function play(page, shot, wrongAt = -1) {
     const key = (k) => page.locator(`.panel [data-key="${k}"]:not([disabled])`).first().click()
     if (ex.t === 'song' || ex.t === 'meet' || ex.t === 'word') await press('繼續')
     else if (ex.t === 'speak') {
-      await press('錄音')
+      await page.beforeSpeak?.(ex)
+      await page.locator('.exercise').getByRole('button', { name: /^(錄音|重錄)$/ }).click()
       await page.getByRole('button', { name: '停止' }).waitFor()
       await page.waitForTimeout(1300)
       await press('停止')
-      await page.getByRole('button', { name: '很像了' }).click({ timeout: 8000 })
+      await page.locator('.exercise').getByRole('button', { name: page.native ? '繼續' : '很像了' }).waitFor()
+      if (page.native) await page.waitForTimeout(300), await shot(`said${ex.recall ? 'recall' : ''}`)
+      await press(page.native ? '繼續' : '很像了')
     } else if (ex.t === 'karuta') {
       for (const c of ex.calls) await key(c)
       await press('繼續')
@@ -155,10 +161,56 @@ const jobs = {
     await page.getByRole('button', { name: '開始手寫' }).waitFor({ timeout: 5000 })
     const missing = await page.evaluate(async (list) => (await Promise.all(list.map((p) => fetch(`audio/${p}`).then((r) => !r.ok, () => true).then((bad) => bad && p)))).filter(Boolean), [
       ...Object.keys(kana.kana).map((id) => `kana/${id}.mp3`),
-      ...words.map((w) => `words/${encodeURIComponent(w[0])}.mp3`),
+      ...words.map((w) => `words/${clipId(w[0])}.mp3`),
       ...['gojuon', 'chocho', 'sakura'].flatMap((s) => [`songs/${s}-voice.mp3`, `songs/${s}-band.mp3`]),
     ])
     check(!missing.length, `not available offline: ${missing}`)
+    await ctx.close()
+  },
+  /** The iPhone app, with a stand-in for its native half (ios/App/App/SpeechCheck.swift). */
+  async native() {
+    const names = Object.fromEntries(words.map((w) => [w[0], w[1]]))
+    const { ctx, page, shot } = await open('native', {}, undefined, (names) => {
+      const store = (key, value) => (value === undefined ? sessionStorage.getItem(key) : sessionStorage.setItem(key, value))
+      window.webkit = { messageHandlers: { bridge: {} } }
+      const methods = (...m) => m.map((name) => ({ name, rtype: 'promise' }))
+      window.Capacitor = {
+        PluginHeaders: [{ name: 'SpeechCheck', methods: methods('ask', 'hear') }, { name: 'Preferences', methods: methods('get', 'set') }],
+        async nativePromise(plugin, method, o) {
+          if (method === 'get') return { value: store(o.key) }
+          if (method === 'set') return store(o.key, o.value)
+          if (method === 'ask') return { ok: true }
+          window.takes = (window.takes ?? 0) + 1
+          window.wavBytes = atob(o.wav).length
+          const { word } = JSON.parse(document.querySelector('.exercise').dataset.ex)
+          return { heard: window.wrong ? [{ text: '違う', reading: 'ちがう' }] : [{ text: names[word], reading: word }] }
+        },
+      }
+    }, names)
+    check(!(await page.locator('.install').count()), 'native: no home-screen card')
+    // Web storage wiped by iOS: progress comes back from the native copy.
+    await page.evaluate(() => sessionStorage.setItem('learnjpn', JSON.stringify({ v: 1, done: { 'h-a': 3, 'h-k': 2 } })))
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await page.getByRole('button', { name: '開始活用' }).waitFor()
+    await page.evaluate(() => (window.wrong = true))
+    await page.getByRole('button', { name: '開始活用' }).click()
+    page.native = true
+    const tried = page.locator('.exercise[data-ex*=recall]').waitFor({ timeout: 90000 }).then(async () => {})
+    page.beforeSpeak = async (ex) => {
+      if (await page.evaluate(() => window.takes)) return page.evaluate(() => (window.wrong = false))
+      await page.locator('.exercise').getByRole('button', { name: '錄音' }).click()
+      await page.waitForTimeout(1200)
+      await page.locator('.exercise').getByRole('button', { name: '停止' }).click()
+      await page.getByText('聽成「違う」').waitFor()
+      await shot('misheard')
+      await page.evaluate(() => (window.wrong = false))
+    }
+    const n = await play(page, shot)
+    await tried
+    console.log(`  native lesson: ${n} steps`)
+    const s = await page.evaluate(() => ({ takes: window.takes, bytes: window.wavBytes, copy: sessionStorage.learnjpn === localStorage.learnjpn }))
+    check(s.takes === 5 && s.bytes > 40000 && s.copy, `native: ${JSON.stringify(s)}`)
     await ctx.close()
   },
   async sizes() {

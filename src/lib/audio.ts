@@ -1,5 +1,5 @@
 import songFile from '../data/songs.gen.json'
-import { KANA, WORDS } from '../data/course'
+import { KANA, WORDS, clipId } from '../data/course'
 import { getState } from './store'
 
 export interface Note {
@@ -55,7 +55,8 @@ export function load(path: string): Promise<AudioBuffer> {
   let b = buffers.get(path)
   if (!b) {
     b = fetch(`${import.meta.env.BASE_URL}audio/${path}`).then(async (r) => {
-      if (!r.ok) throw new Error(`${path}: ${r.status}`)
+      // The iPhone app serves sound without a status, which reads as 0.
+      if (r.status >= 400) throw new Error(`${path}: ${r.status}`)
       return context().decodeAudioData(await r.arrayBuffer())
     })
     b.catch(() => buffers.delete(path))
@@ -128,7 +129,7 @@ function speakByPhone(text: string, voice: SpeechSynthesisVoice, rate: number) {
   })
 }
 
-export const clipOf = (text: string) => (KANA.has(text) ? `kana/${KANA.get(text)!.id}.mp3` : `words/${encodeURIComponent(text)}.mp3`)
+export const clipOf = (text: string) => (KANA.has(text) ? `kana/${KANA.get(text)!.id}.mp3` : `words/${clipId(text)}.mp3`)
 
 /** Says a kana or a course word. */
 export async function say(text: string, source = getState().voice): Promise<void> {

@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.xiud.learnjpn",
+  "appName": "小狐狸日文",
+  "webDir": "dist",
+  "ios": { "scrollEnabled": false, "contentInset": "never", "backgroundColor": "#ffffff" }
+}

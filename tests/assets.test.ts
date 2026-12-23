@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { KANA, UNITS, WORDS } from '../src/data/course'
+import { KANA, UNITS, WORDS, clipId } from '../src/data/course'
 import { SONGS } from '../src/lib/audio'
 import songScores from '../content/songs.json'
 
@@ -11,7 +11,7 @@ const japanese = (s: string) => [...new Set(s)].filter((c) => /[\u3041-\u30fc\u3
 
 describe('assets', () => {
   it('has a clip for every kana and word, and both stems of every song', () => {
-    const want = [...[...KANA.values()].map((k) => `kana/${k.id}`), ...[...WORDS.keys()].map((w) => `words/${w}`), ...Object.keys(songScores).flatMap((s) => [`songs/${s}-voice`, `songs/${s}-band`])]
+    const want = [...[...KANA.values()].map((k) => `kana/${k.id}`), ...[...WORDS.keys()].map((w) => `words/${clipId(w)}`), ...Object.keys(songScores).flatMap((s) => [`songs/${s}-voice`, `songs/${s}-band`])]
     expect(want.filter((f) => !existsSync(`public/audio/${f}.mp3`))).toEqual([])
     expect(Object.keys(SONGS).sort()).toEqual(Object.keys(songScores).sort())
   })

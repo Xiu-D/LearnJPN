@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { WORDS, kanaOf, type Unit } from '../data/course'
+import { UNITS, WORDS, kanaOf, type Unit } from '../data/course'
 import { clipOf, cue, load, playBuffer, say, stopAll } from '../lib/audio'
 import type { Exercise } from '../lib/lesson'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
+import { askToHear, canJudge, hear, type Grade } from '../lib/speech'
 import { Icon, SayButton } from './bits'
 import { Fox, type Mouth } from './Fox'
 import { StrokeAnim, WritePad } from './Strokes'
@@ -295,16 +296,29 @@ const Wave = ({ bars, label, onPlay }: { bars: number[]; label: string; onPlay?:
   </button>
 )
 
-/** Shadowing: hear it, record yourself, compare the two. The ear judges; a web app cannot do it reliably on iPhone. */
+const GRADES: Record<Exclude<Grade['grade'], 'other'>, string> = {
+  clear: '聽得很清楚！',
+  close: '聽得出來，再清楚一點更好。',
+  none: '沒聽出來。靠近手機，慢慢說一次。',
+}
+const moodOf = (g: Grade | null) => (g?.grade === 'clear' ? 'happy' : g?.grade === 'other' ? 'fall' : 'still')
+
+/**
+ * Say a word: after a model, or from a picture alone. The iPhone app tells which word it heard; elsewhere the ear judges.
+ * Recognition makes mistakes, so it never blocks the lesson and grades no card.
+ */
 export function Speak({ ex, onNext }: Props<'speak'>) {
   const w = WORDS.get(ex.word)!
+  const judged = canJudge(w)
   const [model, setModel] = useState<number[]>([])
   const [mine, setMine] = useState<{ buffer: AudioBuffer; bars: number[]; from: number; to: number } | null>(null)
-  const [phase, setPhase] = useState<'ready' | 'asking' | 'recording'>('ready')
+  const [phase, setPhase] = useState<'ready' | 'asking' | 'recording' | 'judging'>('ready')
   const [problem, setProblem] = useState('')
+  const [grade, setGrade] = useState<Grade | null>(null)
+  const [open, setOpen] = useState(!ex.recall)
   const rec = useRef<Recording | null>(null)
   const alive = useRef(true)
-  useSayOnce(ex.word)
+  useSayOnce(ex.recall ? null : ex.word)
   useEffect(() => {
     alive.current = true
     load(clipOf(ex.word)).then((b) => alive.current && setModel(loudness(b.getChannelData(0), b.sampleRate, BARS).bars), () => {})
@@ -318,13 +332,37 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
     stopAll()
     playBuffer(m.buffer, { offset: Math.max(0, m.from - 0.05), duration: m.to - m.from + 0.15 })
   }
+  const show = () => {
+    setOpen(true)
+    void say(w.kana)
+  }
+  const judge = async (m: NonNullable<typeof mine>) => {
+    setPhase('judging')
+    const { sampleRate } = m.buffer
+    const part = m.buffer.getChannelData(0).slice(Math.max(0, Math.round((m.from - 0.3) * sampleRate)), Math.round((m.to + 0.3) * sampleRate))
+    try {
+      const g = await hear(w, UNITS.find((u) => u.words.includes(w))!.words, part, sampleRate)
+      if (!alive.current) return
+      setGrade(g)
+      if (g.grade === 'clear' || g.grade === 'close') {
+        cue('right')
+        setOpen(true)
+      } else if (g.grade === 'other') playMine(m)
+    } catch {
+      if (!alive.current) return
+      setProblem('這次沒辦法辨識，自己聽聽看像不像。')
+      playMine(m)
+    }
+  }
   const toggle = async () => {
     if (phase === 'recording') return rec.current?.stop()
-    if (phase === 'asking') return
+    if (phase !== 'ready') return
     stopAll()
     setProblem('')
+    setGrade(null)
     setPhase('asking')
     try {
+      const judging = judged && (await askToHear())
       const r = await record(5)
       rec.current = r
       if (!alive.current) {
@@ -339,7 +377,11 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
       else {
         const m = { buffer, ...shape }
         setMine(m)
-        playMine(m)
+        if (judging) await judge(m)
+        else {
+          if (judged) setProblem('語音辨識沒有開啟權限，先自己聽聽看。要開啟的話，到 iPhone 的「設定」找這個 App。')
+          playMine(m)
+        }
       }
     } catch (e) {
       if (alive.current) setProblem((e as MicError) === 'denied' ? '麥克風沒有開啟權限。到「設定」裡允許這個 App 使用麥克風，或先跟著唸就好。' : '這台裝置現在沒辦法錄音，先跟著唸就好。')
@@ -347,31 +389,52 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
     rec.current = null
     if (alive.current) setPhase('ready')
   }
+  const passed = grade?.grade === 'clear' || grade?.grade === 'close'
+  const hint = judged ? '按下錄音，說完再按一下。' : '按下麥克風開始錄音。錄音只留在這支手機，離開這題就刪除。'
   return (
     <>
       <div className="stage">
-        <h2 className="ask">跟著說</h2>
+        <h2 className="ask">{ex.recall ? '看圖說日文' : '跟著說'}</h2>
         <div className="card card-word">
           <span className="pic">{w.pic}</span>
-          <strong className="kana">{w.kana}</strong>
+          {open && <strong className="kana">{w.kana}</strong>}
           <span className="soft">{w.zh}</span>
         </div>
       </div>
       <div className="panel">
-        <Wave bars={model} label="示範" onPlay={() => void say(w.kana)} />
+        {open ? (
+          <Wave bars={model} label="示範" onPlay={() => void say(w.kana)} />
+        ) : (
+          <button className="wave" onClick={show}>
+            <span className="wave-open">想不起來，看答案</span>
+          </button>
+        )}
         <Wave bars={mine?.bars ?? []} label="你的" onPlay={mine ? () => playMine() : undefined} />
-        <p className="note" aria-live="polite">
-          {problem || (phase === 'recording' ? '說完再按一下' : mine ? '輪流聽聽看：拍數和長短像不像？' : '按下麥克風開始錄音。錄音只留在這支手機，離開這題就刪除。')}
-        </p>
+        <div className={`heard ${passed ? 'heard-ok' : ''}`}>
+          {judged && <Fox face mood={moodOf(grade)} />}
+          <p className="note" aria-live="polite">
+            {problem ||
+              (phase === 'recording'
+                ? '說完再按一下'
+                : phase === 'judging'
+                  ? '小狐狸在聽…'
+                  : grade
+                    ? grade.grade === 'other'
+                      ? `聽成「${grade.text}」了。${open ? '聽聽示範，再試一次。' : '再想一下，或看答案。'}`
+                      : GRADES[grade.grade]
+                    : mine
+                      ? '輪流聽聽看：拍數和長短像不像？'
+                      : hint)}
+          </p>
+        </div>
         <div className="row">
-          <button className={`second mic ${phase}`} onClick={() => void toggle()}>
+          <button className={`second mic ${phase}`} disabled={phase === 'judging'} onClick={() => void toggle()}>
             <Icon name="mic" />
             {phase === 'recording' ? '停止' : mine ? '重錄' : '錄音'}
           </button>
-          <Next onClick={onNext}>{mine ? '很像了' : '先跳過'}</Next>
+          <Next onClick={onNext}>{passed ? '繼續' : mine && !judged ? '很像了' : '先跳過'}</Next>
         </div>
       </div>
     </>
   )
 }
-

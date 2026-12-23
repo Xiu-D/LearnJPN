@@ -77,6 +77,12 @@ def build_kana(pool):
     print("kana", len(kana))
 
 
+def clip_id(word):
+    """Same as clipId in src/data/course.ts."""
+    ids = {k[s]: i for i, k in load("kana.json")["kana"].items() for s in ("h", "k")}
+    return "-".join(ids.get(c, "long") for c in word)
+
+
 def build_words(pool):
     words = [(kana, jp) for script in load("words.json").values() for row in script.values() for kana, jp, *_ in row]
 
@@ -86,7 +92,7 @@ def build_words(pool):
         # Kanji give the right pitch accent, but only if they are read as intended.
         got = pyopenjtalk.g2p(jp, kana=True)
         ok = long_vowels(got) == long_vowels(want)
-        encode(speak(jp if ok else want, 0.85), OUT / "words" / f"{kana}.mp3")
+        encode(speak(jp if ok else want, 0.85), OUT / "words" / f"{clip_id(kana)}.mp3")
         return None if ok else f"{jp}: read as {got}, used {want}"
 
     notes = [n for n in pool.map(one, words) if n]

@@ -74,6 +74,9 @@ export const unitOf = (ch: string): Unit => {
   const k = kanaOf(ch)
   return UNITS.find((u) => u.script === k.script && u.row === k.row)!
 }
+/** Name of a word's sound clip. Plain letters, because tools that sign iPhone apps on Windows can trip over others. */
+export const clipId = (word: string) => [...word].map((c) => KANA.get(c)?.id ?? 'long').join('-')
+
 /** を sounds exactly like お, so the two never compete in a listening question. */
 export const soundOf = (ch: string) => (kanaOf(ch).id === 'wo' ? 'o' : kanaOf(ch).id)
 

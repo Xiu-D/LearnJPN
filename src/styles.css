@@ -1189,6 +1189,24 @@ progress::-webkit-progress-value {
 .wave:disabled .wave-bars {
   opacity: 0.35;
 }
+.wave-open {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+.heard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.heard .fox {
+  flex: none;
+  width: 50px;
+}
+.heard-ok .note {
+  color: var(--good);
+  font-size: 1.1rem;
+}
 .recording {
   background: #c8321f;
   color: #fff;

@@ -1,0 +1,59 @@
+name: iPhone app
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['**.md', .github/workflows/deploy.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # An unsigned .ipa: AltStore signs it with the owner's Apple Account while installing.
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check how iOS reads the course words
+        run: |
+          swiftc ios/App/App/Reading.swift tools/readings/main.swift -o "$RUNNER_TEMP/readings"
+          "$RUNNER_TEMP/readings" content/words.json > "$RUNNER_TEMP/readings.json"
+          READINGS="$RUNNER_TEMP/readings.json" npm test
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} -quiet build
+          mkdir -p build/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/App.app build/Payload/
+          cd build && zip -qry LearnJPN.ipa Payload && ls -l LearnJPN.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LearnJPN-ipa
+          path: build/LearnJPN.ipa
+          if-no-files-found: error
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --logLevel error && npx cap sync ios
+      - run: tools/ios_simulator.sh build/simulator
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator
+          path: build/simulator

@@ -11,10 +11,14 @@
     "e2e": "node tools/e2e.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "~8.7.2",
+    "@capacitor/preferences": "~8.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "~8.7.2",
+    "@capacitor/ios": "~8.7.2",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
