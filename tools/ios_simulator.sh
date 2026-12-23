@@ -2,7 +2,7 @@
 # Opens the app in an iPhone simulator and runs src/selftest.ts there. Needs a Mac with Xcode, and node_modules.
 #   tools/ios_simulator.sh <folder for screenshots and selftest.json>
 set -euo pipefail
-out=$1; mkdir -p "$out"
+mkdir -p "$1"; out=$(cd "$1" && pwd)
 id=io.github.xiud.learnjpn
 phone=$(xcrun simctl list devices available -j | node -e '
   const d = JSON.parse(require("fs").readFileSync(0)).devices
@@ -14,29 +14,38 @@ phone=$(xcrun simctl list devices available -j | node -e '
 xcrun simctl boot "$phone" || true
 xcrun simctl bootstatus "$phone" -b >/dev/null
 
-build() {
-  npx vite build --logLevel error
-  npx cap copy ios >/dev/null
-  xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination "id=$phone" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet build
+start() {
   xcrun simctl terminate "$phone" $id 2>/dev/null || true
-  xcrun simctl install "$phone" build/sim/Build/Products/Debug-iphonesimulator/App.app
+  xcrun simctl install "$phone" "$app"
+  # A simulator that has just started can refuse the first tries.
+  for _ in 1 2 3 4 5; do
+    xcrun simctl launch --stdout="$out/$1.log" --stderr="$out/$1.log" "$phone" $id && return
+    sleep 10
+  done
+  return 1
 }
 
-build
+npx vite build --logLevel error
+npx cap copy ios >/dev/null
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination "id=$phone" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet build
+app=build/sim/Build/Products/Debug-iphonesimulator/App.app
+start app
+for t in 15 30 45; do
+  sleep 15
+  xcrun simctl io "$phone" screenshot "$out/app-$t.png"
+done
+echo "--- app.log"; cut -c1-400 "$out/app.log" | tail -60
+
+# The same app with the self-test page in it.
+VITE_SELFTEST=1 npx vite build --logLevel error
+cp ios/App/App/public/native-bridge.js ios/App/App/public/cordova*.js dist/ 2>/dev/null || true
+rm -r "$app/public"; cp -R dist "$app/public"
 # Nobody is there to press Allow. simctl has no switch for speech recognition, so write the answer where iOS keeps it.
 xcrun simctl privacy "$phone" grant microphone $id
 sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/TCC/TCC.db" \
   "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags) VALUES ('kTCCServiceSpeechRecognition', '$id', 0, 2, 2, 1, 0)" || echo "could not allow speech recognition"
-xcrun simctl launch --stdout="$out/app.log" --stderr="$out/app.log" "$phone" $id
-for t in 10 25 45; do
-  sleep 15
-  xcrun simctl io "$phone" screenshot "$out/app-$t.png"
-done
-grep -vi "^$" "$out/app.log" | cut -c1-400 | tail -60 || true
-
-VITE_SELFTEST=1 build
-xcrun simctl launch "$phone" $id
-for _ in $(seq 150); do
+start selftest
+for _ in $(seq 60); do
   sleep 4
   plist="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences/$id.plist"
   plutil -extract 'CapacitorStorage\.selftest' raw -o "$out/selftest.json" "$plist" 2>/dev/null || true
