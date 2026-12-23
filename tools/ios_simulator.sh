@@ -33,7 +33,7 @@ xcrun simctl io "$phone" screenshot "$out/app.png"
 
 VITE_SELFTEST=1 build
 xcrun simctl launch "$phone" $id
-for _ in $(seq 60); do
+for _ in $(seq 150); do
   sleep 4
   plist="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences/$id.plist"
   plutil -extract 'CapacitorStorage\.selftest' raw -o "$out/selftest.json" "$plist" 2>/dev/null || true

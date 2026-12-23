@@ -5,7 +5,7 @@ import { Preferences } from '@capacitor/preferences'
 import { KANA, UNITS, WORDS } from './data/course'
 import { SONGS, clipOf, load } from './lib/audio'
 import { record } from './lib/recorder'
-import { askToHear, canHear, hear } from './lib/speech'
+import { askToHear, canHear, guesses, match } from './lib/speech'
 
 const report: Record<string, unknown> = { platform: Capacitor.getPlatform(), canHear, audioSession: 'audioSession' in navigator, agent: navigator.userAgent }
 const show = async () => {
@@ -22,11 +22,26 @@ async function run() {
   await show()
   report.allowed = await within(askToHear(), 10)
   await show()
-  const heard: Record<string, unknown> = {}
-  for (const k of ['さくら', 'ねこ', 'コーヒー', 'ひこうき', 'トマト']) {
-    const b = await load(clipOf(k))
-    heard[k] = await within(hear(WORDS.get(k)!, UNITS.find((u) => u.words.includes(WORDS.get(k)!))!.words, b.getChannelData(0), b.sampleRate), 25)
-    report.heard = heard
+  // The built-in voice stands in for a learner who says every word well.
+  for (const [name, pad, hinted] of [['plain', 0, true], ['padded', 0.5, true], ['padded, no hints', 0.5, false]] as const) {
+    const grades: Record<string, number> = {}
+    const missed: string[] = []
+    const mixedUp: string[] = []
+    const began = performance.now()
+    for (const w of WORDS.values()) {
+      if (w.kana.length < 2) continue
+      const b = await load(clipOf(w.kana))
+      const samples = new Float32Array(b.length + 2 * pad * b.sampleRate)
+      samples.set(b.getChannelData(0), pad * b.sampleRate)
+      const hints = hinted ? UNITS.find((u) => u.words.includes(w))!.words : []
+      const heard = await within(guesses(hints, samples, b.sampleRate), 20)
+      const grade = typeof heard === 'string' ? heard : match(w, heard).grade
+      grades[grade] = (grades[grade] ?? 0) + 1
+      if (typeof heard === 'string') continue
+      if (grade !== 'clear') missed.push(`${w.kana}: ${heard.slice(0, 4).map((h) => `${h.text}(${h.reading})`)}`)
+      for (const o of WORDS.values()) if (o !== w && ['clear', 'close'].includes(match(o, heard).grade)) mixedUp.push(`${w.kana} as ${o.kana}`)
+    }
+    report[name] = { grades, missed, mixedUp, msEach: Math.round((performance.now() - began) / WORDS.size) }
     await show()
   }
   report.microphone = await within(record(1).then((r) => r.result).then((b) => `${b.duration.toFixed(1)} s`), 10)

@@ -25,9 +25,9 @@ export type Grade = { grade: 'clear' | 'close' | 'none' } | { grade: 'other'; te
 
 /** `hints` are the words of the row, never just the right one: that would make iOS hear it in anything. */
 export async function hear(word: Word, hints: Word[], samples: Float32Array, rate: number): Promise<Grade> {
-  const { heard } = await native.hear({ wav: base64(wav(samples, rate)), words: hints.map((w) => w.jp) })
-  return match(word, heard)
+  return match(word, await guesses(hints, samples, rate))
 }
+export const guesses = (hints: Word[], samples: Float32Array, rate: number) => native.hear({ wav: base64(wav(samples, rate)), words: hints.map((w) => w.jp) }).then((r) => r.heard)
 
 const VOWELS: Record<string, string> = { あ: 'あかさたなはまやらわがざだばぱぁゃゎ', い: 'いきしちにひみりぎじぢびぴぃ', う: 'うくすつぬふむゆるぐずづぶぷぅゅ', え: 'えけせてねへめれげぜでべぺぇ', お: 'おこそとのほもよろをごぞどぼぽぉょ' }
 const vowelOf = (c = '') => Object.keys(VOWELS).find((v) => VOWELS[v]!.includes(c) && c) ?? ''
