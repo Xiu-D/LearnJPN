@@ -1,4 +1,4 @@
-# 達摩日文
+# 小狐狸日文
 
 Installable web app (PWA) for iPhone that teaches Japanese kana to Traditional Chinese readers. React, TypeScript, Vite; no server. UI copy is Traditional Chinese (Taiwan).
 

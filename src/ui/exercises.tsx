@@ -4,7 +4,7 @@ import { clipOf, cue, load, playBuffer, say, stopAll } from '../lib/audio'
 import type { Exercise } from '../lib/lesson'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
 import { Icon, SayButton } from './bits'
-import { Daruma, type Mouth } from './Daruma'
+import { Fox, type Mouth } from './Fox'
 import { StrokeAnim, WritePad } from './Strokes'
 import { useSong } from './useSong'
 
@@ -39,8 +39,8 @@ export function SongIntro({ ex, unit, onNext }: Props<'song'> & { unit: Unit }) 
     <>
       <div className="stage">
         <h2 className="ask">{part === 1 ? '換你唱' : '先聽一次'}</h2>
-        <div className="big-daruma">
-          <Daruma color={unit.color} stage={0} mood={state === 'playing' ? 'sing' : 'still'} mouth={(part === 0 && (note?.v as Mouth)) || ''} />
+        <div className="fox-spot big-fox">
+          <Fox color={unit.color} on={unit.on} crest={unit.kana[0]!.ch} mood={state === 'playing' ? 'sing' : 'still'} mouth={(part === 0 && (note?.v as Mouth)) || ''} />
         </div>
         <ol className="sing-row kana">
           {unit.kana.map((k, i) => (

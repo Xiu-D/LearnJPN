@@ -17,8 +17,8 @@
   --soft: #625c72;
   --line: #dcd8e4;
   --tint: #f3f1f7;
-  --doll: #d63a24;
-  --bare: #dedbe3;
+  --bare: #d5d1dc;
+  --bare-pale: #edebf1;
   --good: #17805a;
   --good-tint: #d9f2e6;
   --bad: #b92c1a;
@@ -41,6 +41,7 @@
     --line: #45414f;
     --tint: #2f2c3a;
     --bare: #4a4656;
+  --bare-pale: #5f5a6d;
     --good: #6fd3a8;
     --good-tint: #1c3d31;
     --bad: #ff9c8c;
@@ -273,42 +274,32 @@ small {
   font-size: 0.9rem;
 }
 
-/* Daruma */
-.daruma {
+/* Fox */
+.fox {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
 }
-.d-shadow {
-  fill: #000;
-  opacity: 0.16;
-}
-.d-body {
+.f-body {
   transform-origin: 100px 198px;
 }
-.d-line {
-  fill: none;
-  stroke: #9c2317;
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.d-open {
-  fill: #9c2317;
-}
-.is-sing .d-body {
+.is-sing .f-body {
   animation: sway 1.15s ease-in-out infinite alternate;
 }
-.is-happy .d-body {
+.is-happy .f-body {
   animation: hop 0.55s ease-out;
 }
-.is-fall .d-body {
+.is-fall .f-body {
   animation: topple 1.1s ease-out;
 }
-.d-paint {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: paint 0.7s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+.f-grow {
+  /* From the tail's root, which is this group's own 0,0. */
+  transform-origin: 0 0;
+  animation: grow 0.8s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+.f-bell {
+  transform-origin: 100px 149px;
 }
 @keyframes sway {
   from {
@@ -341,7 +332,7 @@ small {
     transform: rotate(5deg);
   }
 }
-@keyframes paint {
+@keyframes grow {
   from {
     transform: scale(0);
   }
@@ -362,25 +353,24 @@ small {
   top: calc(var(--safe-t) + 8px);
   right: 8px;
 }
-.hero-doll {
-  width: min(46vw, 24vh, 220px);
+.hero-fox {
+  width: min(46vw, 25vh, 220px);
 }
-/* The doll always stands on white paper, so it reads on every row colour. */
-.hero-doll,
-.big-daruma,
-.player-doll {
+/* The fox always sits on a pale disc, so it reads on every row colour. */
+.fox-spot {
   position: relative;
   isolation: isolate;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
 }
-.hero-doll::before,
-.big-daruma::before,
-.player-doll::before {
+.fox-spot::before {
   content: '';
   position: absolute;
-  inset: -7%;
+  inset: -5%;
   z-index: -1;
   border-radius: 50%;
-  background: #fff;
+  background: color-mix(in srgb, var(--field) 20%, #fff);
 }
 .hero h1 {
   display: flex;
@@ -453,7 +443,7 @@ small {
   grid-template-columns: repeat(5, 1fr);
 }
 .shelf li {
-  padding: 12px 5px 0;
+  padding: 12px 1px 0;
   border-bottom: 9px solid #dfb57a;
   box-shadow: inset 0 -3px 0 #f3d3a0;
 }
@@ -462,10 +452,10 @@ small {
   width: 100%;
   border-radius: 14px;
 }
-.shelf .d-shadow {
+.shelf .f-shadow {
   opacity: 0;
 }
-.shelf [aria-pressed='true'] .d-body {
+.shelf [aria-pressed='true'] .f-body {
   animation: hop 0.5s ease-out;
 }
 .shelf + .legend {
@@ -1129,7 +1119,7 @@ progress::-webkit-progress-value {
 }
 
 /* Singing */
-.big-daruma {
+.big-fox {
   width: min(48vw, 30vh, 240px);
   margin-block: 14px;
 }
@@ -1230,13 +1220,13 @@ progress::-webkit-progress-value {
   font-size: 1.9rem;
   line-height: 1.3;
 }
-.cover-dolls {
+.cover-foxes {
   position: absolute;
   top: 14px;
   right: 14px;
   left: 14px;
   display: grid;
-  grid-template-columns: repeat(4, 58px);
+  grid-template-columns: repeat(5, 48px);
   justify-content: space-between;
 }
 .scene {
@@ -1278,7 +1268,7 @@ progress::-webkit-progress-value {
 .player h1 {
   font-size: 1.3rem;
 }
-.player-doll {
+.player-fox {
   width: min(38vw, 20vh, 180px);
   margin: 14px auto 22px;
 }

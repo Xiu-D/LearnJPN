@@ -4,7 +4,7 @@ import { cue, stopAll } from '../lib/audio'
 import { again, cardFor, colorsOf, type Exercise } from '../lib/lesson'
 import { answered, answeredKana, finish, getState, sawWord, stagesDone } from '../lib/store'
 import { Icon } from './bits'
-import { Daruma } from './Daruma'
+import { Fox } from './Fox'
 import { Choice, Karuta, Meet, Order, SongIntro, Speak, WordCard, Write } from './exercises'
 
 export interface Plan {
@@ -77,7 +77,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
         </button>
         <progress max={steps.length} value={at} aria-label="進度" />
         <span className="buddy">
-          <Daruma color="#fff" stage={2} mood={answer ? (answer.ok ? 'happy' : 'fall') : 'still'} />
+          <Fox face mood={answer ? (answer.ok ? 'happy' : 'fall') : 'still'} />
         </span>
       </header>
       {/* data-ex lets tools/e2e.mjs know the right answer. */}
@@ -125,13 +125,13 @@ function Finish({ plan, missed, before, onClose }: { plan: Plan; missed: string[
   const color = unit?.color ?? '#6a56b8'
   const now = unit ? stagesDone(getState(), unit) : 2
   const grew = unit && now > before
-  const text = !grew ? `${plan.title}完成` : ['畫上第一隻眼', '兩隻眼睛都畫好了', '達摩圓滿了'][now - 1]
+  const text = !grew ? `${plan.title}完成` : ['長出第二條尾巴了', '長出第三條尾巴了', '尾巴尖變成金色了'][now - 1]
   const review = missed.filter(Boolean)
   return (
     <main className="session finish" style={{ '--field': color, '--on': unit?.on ?? '#fff' } as React.CSSProperties}>
       <div className="stage">
-        <div className="big-daruma">
-          <Daruma color="var(--doll)" stage={now} crest={unit?.kana[0]!.ch} mood="happy" painting={grew ? now : undefined} label={text} />
+        <div className="fox-spot big-fox">
+          <Fox color={color} on={unit?.on} stage={now} crest={unit?.kana[0]!.ch} mood="happy" growing={grew ? now : undefined} label={text} />
         </div>
         <h1>{text}</h1>
         {unit && stage !== undefined && <p>{unit.name}的{STAGES[stage]}完成了。</p>}

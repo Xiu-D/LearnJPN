@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: { globPatterns: ['**/*.{js,css,html,woff2,mp3,png}'], maximumFileSizeToCacheInBytes: 4_000_000 },
       manifest: {
-        name: '達摩日文',
-        short_name: '達摩日文',
+        name: '小狐狸日文',
+        short_name: '小狐狸日文',
         description: '用唱歌、手寫和歌留多學會日文五十音。',
         lang: 'zh-Hant-TW',
         start_url: './',

@@ -5,7 +5,7 @@ import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
 import { getState, isOpen, nextUnit, parse, reset, setState, stagesDone, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
-import { Daruma, type Mouth } from './Daruma'
+import { Fox, type Mouth } from './Fox'
 import type { Plan } from './Session'
 import { StrokeAnim } from './Strokes'
 import { useSong } from './useSong'
@@ -33,8 +33,8 @@ export function Learn({ start, picked, setPicked }: { start: Start; picked: stri
         <button className="round round-clear gear" aria-label="設定" onClick={() => setSettings(true)}>
           <Icon name="gear" />
         </button>
-        <div className="hero-doll">
-          <Daruma color="var(--doll)" stage={done} crest={unit.kana[0]!.ch} label={`${unit.name}的達摩，完成 ${done} 個階段`} />
+        <div className="fox-spot hero-fox">
+          <Fox color={unit.color} on={unit.on} stage={done} crest={unit.kana[0]!.ch} label={`${unit.name}的小狐狸，完成 ${done} 個階段`} />
         </div>
         <h1>
           <span className="kana">{unit.name}</span>
@@ -74,7 +74,7 @@ export function Learn({ start, picked, setPicked }: { start: Start; picked: stri
                       top.current?.scrollTo({ top: 0, behavior: 'smooth' })
                     }}
                   >
-                    <Daruma color={u.color} stage={stagesDone(s, u)} crest={u.kana[0]!.ch} bare={!open} />
+                    <Fox color={u.color} on={u.on} stage={stagesDone(s, u)} crest={u.kana[0]!.ch} bare={!open} />
                   </button>
                 </li>
               )
@@ -82,7 +82,7 @@ export function Learn({ start, picked, setPicked }: { start: Start; picked: stri
           </ul>
         </section>
       ))}
-      <p className="legend">認識、手寫、活用各完成一次，達摩就會畫上左眼、右眼和金字。</p>
+      <p className="legend">認識、手寫、活用每完成一個，小狐狸就多長一條尾巴。三個都完成，尾巴尖會變成金色。</p>
       {settings && <Settings onClose={() => setSettings(false)} />}
     </div>
   )
@@ -242,9 +242,9 @@ export function Songs({ onPlay }: { onPlay: (id: string) => void }) {
             <button style={{ '--field': LOOK[id]!.field, '--on': LOOK[id]!.on } as React.CSSProperties} onClick={() => (unlock(), onPlay(id))}>
               <Scene id={id} />
               {id === 'gojuon' && (
-                <span className="cover-dolls" aria-hidden="true">
-                  {UNITS.slice(0, 4).map((u) => (
-                    <Daruma key={u.id} color={u.color === LOOK.gojuon!.field ? '#1f55b5' : u.color} stage={2} mouth="a" />
+                <span className="cover-foxes" aria-hidden="true">
+                  {(['a', 'i', 'u', 'e', 'o'] as Mouth[]).map((m) => (
+                    <Fox key={m} mouth={m} face />
                   ))}
                 </span>
               )}
@@ -282,8 +282,8 @@ export function Player({ id, onClose }: { id: string; onClose: () => void }) {
         </button>
         <h1 className="kana">{song.title}</h1>
       </header>
-      <div className="player-doll">
-        <Daruma color="var(--doll)" stage={2} mood={state === 'playing' ? 'sing' : 'still'} mouth={(note?.v as Mouth) ?? ''} />
+      <div className="fox-spot player-fox">
+        <Fox color={look.field} on={look.on} stage={3} crest={row?.kana[0]!.ch} mood={state === 'playing' ? 'sing' : 'still'} mouth={(note?.v as Mouth) ?? ''} />
       </div>
       <div className="lyrics">
         {song.lines.map((l, i) => (
