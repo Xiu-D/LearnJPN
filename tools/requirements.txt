@@ -1,0 +1,7 @@
+pyopenjtalk-plus==0.4.1.post11
+pyworld==0.3.5
+setuptools<80
+numpy
+scipy
+fonttools
+brotli

@@ -1,0 +1,32 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  // Relative, so the build works at any address, GitHub Pages' /LearnJPN/ included.
+  base: './',
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt',
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,mp3,png}'], maximumFileSizeToCacheInBytes: 4_000_000 },
+      manifest: {
+        name: '達摩日文',
+        short_name: '達摩日文',
+        description: '用唱歌、手寫和歌留多學會日文五十音。',
+        lang: 'zh-Hant-TW',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
+})

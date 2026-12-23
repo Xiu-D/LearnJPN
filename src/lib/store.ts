@@ -1,0 +1,88 @@
+import { useSyncExternalStore } from 'react'
+import { KANA, UNITS, type Unit } from '../data/course'
+import { SKILLS, cardId, dayNumber, grade, type Cards, type Skill } from './srs'
+
+export interface State {
+  v: 1
+  /** Stages finished per unit, 0 to 3. */
+  done: Record<string, number>
+  cards: Cards
+  /** How often each word came up. */
+  words: Record<string, number>
+  /** Answers given per local day number. */
+  days: Record<string, number>
+  voice: 'phone' | 'app'
+  openAll: boolean
+  hideInstall: boolean
+}
+
+const KEY = 'learnjpn'
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, voice: 'phone', openAll: false, hideInstall: false })
+
+const isCard = (id: string) => {
+  const [ch, skill] = id.split(':')
+  return KANA.has(ch!) && (SKILLS as string[]).includes(skill!)
+}
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** Reads saved or imported data; null when it is not ours. */
+export function parse(text: string | null): State | null {
+  if (!text) return null
+  try {
+    const raw: unknown = JSON.parse(text)
+    if (!isRecord(raw) || raw.v !== 1) return null
+    const numbers = (x: unknown) => Object.fromEntries(Object.entries(isRecord(x) ? x : {}).filter((e): e is [string, number] => Number.isFinite(e[1])))
+    const cards = Object.fromEntries(
+      Object.entries(isRecord(raw.cards) ? raw.cards : {}).flatMap(([id, c]) =>
+        isCard(id) && isRecord(c) && Number.isInteger(c.box) && Number.isInteger(c.due) ? [[id, { box: Math.min(6, Math.max(0, c.box as number)), due: c.due as number }]] : [],
+      ),
+    )
+    return { ...fresh(), done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice: raw.voice === 'app' ? 'app' : 'phone', openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
+  } catch {
+    return null
+  }
+}
+
+function read() {
+  try {
+    return localStorage.getItem(KEY)
+  } catch {
+    return null
+  }
+}
+
+let state = parse(read()) ?? fresh()
+const listeners = new Set<() => void>()
+
+export const getState = () => state
+export function setState(change: Partial<State> | ((s: State) => Partial<State>)) {
+  state = { ...state, ...(typeof change === 'function' ? change(state) : change) }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    // Storage is full or blocked: the session still works, it just is not kept.
+  }
+  listeners.forEach((f) => f())
+}
+export const useStore = () => useSyncExternalStore((f) => (listeners.add(f), () => listeners.delete(f)), getState)
+export const reset = () => setState(fresh())
+
+/** Records one answer; `card` is null for exercises that grade nothing. */
+export function answered(card: string | null, ok: boolean) {
+  const today = dayNumber()
+  setState((s) => ({
+    days: { ...s.days, [today]: (s.days[today] ?? 0) + 1 },
+    ...(card ? { cards: { ...s.cards, [card]: grade(s.cards[card], ok, today) } } : {}),
+  }))
+}
+export const answeredKana = (ch: string, skill: Skill, ok: boolean) => answered(cardId(ch, skill), ok)
+export const sawWord = (w: string) => setState((s) => ({ words: { ...s.words, [w]: (s.words[w] ?? 0) + 1 } }))
+export const finish = (unit: string, stage: number) => setState((s) => ({ done: { ...s.done, [unit]: Math.max(s.done[unit] ?? 0, stage + 1) } }))
+
+export const stagesDone = (s: State, u: Unit) => Math.min(3, s.done[u.id] ?? 0)
+/** A row opens once the one before it has been met and written. Katakana follows hiragana. */
+export const isOpen = (s: State, u: Unit) => {
+  const i = UNITS.indexOf(u)
+  return i === 0 || s.openAll || stagesDone(s, u) > 0 || stagesDone(s, UNITS[i - 1]!) >= 2
+}
+export const nextUnit = (s: State) => UNITS.find((u) => isOpen(s, u) && stagesDone(s, u) < 3) ?? UNITS[0]!

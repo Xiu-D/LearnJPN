@@ -1,0 +1,190 @@
+// Plays the built app in a phone-sized browser: npm run build && npm run e2e [-- <folder for screenshots>]
+import { createRequire } from 'node:module'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { preview } from 'vite'
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const shots = process.argv[2]
+if (shots) mkdirSync(shots, { recursive: true })
+const read = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
+const strokes = read('src/data/strokes.gen.json')
+const kana = read('content/kana.json')
+const words = Object.values(read('content/words.json')).flatMap((s) => Object.values(s).flat())
+
+const server = await preview({ preview: { port: 4199, strictPort: true }, logLevel: 'error' })
+const url = 'http://localhost:4199/'
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
+const problems = []
+const check = (ok, what) => ok || problems.push(what)
+
+async function open(name, options = {}, state) {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, deviceScaleFactor: 1, permissions: ['microphone'], ...options })
+  if (state) await ctx.addInitScript((s) => localStorage.getItem('learnjpn') ?? localStorage.setItem('learnjpn', s), JSON.stringify({ v: 1, hideInstall: true, ...state }))
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && problems.push(`${name}: ${m.text()}`))
+  page.setDefaultTimeout(8000)
+  await page.goto(url)
+  await page.evaluate(() => document.fonts.ready)
+  const shot = async (n) => {
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.lyrics *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
+    check(!cut.length, `${name}/${n}: off screen: ${cut}`)
+    if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` })
+  }
+  return { ctx, page, shot }
+}
+
+async function draw(page, p) {
+  const box = await page.locator('.pad').boundingBox()
+  const at = (i) => [box.x + (p[i] / 109) * box.width, box.y + (p[i + 1] / 109) * box.height]
+  await page.mouse.move(...at(0))
+  await page.mouse.down()
+  for (let i = 2; i < p.length; i += 4) await page.mouse.move(...at(i))
+  await page.mouse.move(...at(p.length - 2))
+  await page.mouse.up()
+}
+
+/** Plays a lesson to its end; `wrongAt` answers that question wrongly once. */
+async function play(page, shot, wrongAt = -1) {
+  const seen = new Set()
+  let n = 0
+  while (await page.locator('.exercise').count()) {
+    const now = await page.locator('.exercise').getAttribute('data-ex')
+    const step = await page.locator('progress').getAttribute('value')
+    const ex = JSON.parse(now)
+    const kind = `${ex.t}${ex.mode ?? ''}${ex.level ?? ''}`
+    if (!seen.has(kind)) {
+      seen.add(kind)
+      await page.waitForTimeout(ex.t === 'meet' ? 2600 : 250)
+      await shot(kind)
+    }
+    const press = (t) => page.locator('.exercise').getByRole('button', { name: t, exact: true }).click()
+    const key = (k) => page.locator(`.panel [data-key="${k}"]:not([disabled])`).first().click()
+    if (ex.t === 'song' || ex.t === 'meet' || ex.t === 'word') await press('繼續')
+    else if (ex.t === 'speak') {
+      await press('錄音')
+      await page.getByRole('button', { name: '停止' }).waitFor()
+      await page.waitForTimeout(1300)
+      await press('停止')
+      await page.getByRole('button', { name: '很像了' }).click({ timeout: 8000 })
+    } else if (ex.t === 'karuta') {
+      for (const c of ex.calls) await key(c)
+      await press('繼續')
+    } else {
+      const wrong = n === wrongAt && ex.t === 'choice'
+      if (ex.t === 'choice') await key(wrong ? ex.options.find((o) => o !== ex.answer) : ex.answer)
+      if (ex.t === 'order') for (const c of ex.answer) await key(c)
+      if (ex.t === 'write') {
+        if (n === wrongAt) await draw(page, [...strokes[ex.ch][0].p].reverse().flatMap((_, i, a) => (i % 2 ? [] : [a[i + 1], a[i]])))
+        for (const s of strokes[ex.ch]) await draw(page, s.p)
+      }
+      await page.locator('.verdict').waitFor({ timeout: 4000 })
+      const ok = await page.locator('.verdict-ok').count()
+      check(wrong ? !ok : ok, `${now} judged ${ok ? 'right' : 'wrong'}`)
+      if (wrong) await page.waitForTimeout(400), await shot('mistake')
+      await page.locator('.verdict .main').click({ timeout: 900 }).catch(() => {})
+    }
+    await page.waitForFunction((s) => document.querySelector('.finish') || document.querySelector('progress')?.getAttribute('value') !== s, step)
+    if (++n > 60) throw new Error('lesson never ends')
+  }
+  await page.waitForTimeout(1500)
+  return n
+}
+
+const jobs = {
+  async lessons() {
+    const { ctx, page, shot } = await open('lesson')
+    await shot('install')
+    for (const [i, button] of ['開始認識', '開始手寫', '開始活用'].entries()) {
+      await page.getByRole('button', { name: button }).click()
+      const n = await play(page, shot, i === 0 ? 3 : i === 1 ? 1 : -1)
+      await shot(`finish${i}`)
+      console.log(`  ${button}: ${n} steps`)
+      await page.getByRole('button', { name: '完成' }).click()
+    }
+    await page.reload()
+    const s = await page.evaluate(() => JSON.parse(localStorage.learnjpn))
+    check(s.done['h-a'] === 3, `stages saved: ${JSON.stringify(s.done)}`)
+    check('あいうえお'.split('').every((c) => ['read', 'listen', 'write'].every((k) => s.cards[`${c}:${k}`])), 'cards saved for the whole row')
+    check(await page.locator('[data-unit=h-k]').isEnabled(), 'next row opened')
+    check(await page.locator('[data-unit=h-s]').isDisabled(), 'later row stays closed')
+    await shot('after')
+    await ctx.close()
+  },
+  async review() {
+    const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5)
+    const cards = {}
+    kana.rows.slice(0, 5).forEach((r, i) => r.kana.forEach((id, j) => ['read', 'listen', 'write'].forEach((k, x) => (cards[`${kana.kana[id].h}:${k}`] = { box: Math.max(1, 5 - i - ((j + x) % 3)), due: today + (i % 2 ? 2 : 0) }))))
+    const days = Object.fromEntries([12, 40, 0, 63, 28, 51, 17].map((n, i) => [today - 6 + i, n]))
+    const { ctx, page, shot } = await open('review', {}, { cards, days, done: { 'h-a': 3, 'h-k': 3, 'h-s': 3, 'h-t': 2, 'h-n': 1 } })
+    await shot('learn')
+    await page.getByRole('button', { name: '五十音' }).click()
+    await shot('chart')
+    await page.locator('.grid50 button').nth(5).click()
+    await page.waitForTimeout(3000)
+    await shot('detail')
+    await page.getByRole('button', { name: '關閉' }).click()
+    await page.getByRole('button', { name: /^複習/ }).click()
+    await shot('review')
+    await page.getByRole('button', { name: '先做 15 題' }).click()
+    check((await play(page, shot)) === 15, 'review is 15 questions')
+    await page.getByRole('button', { name: '完成' }).click()
+    await ctx.close()
+  },
+  async songs() {
+    const { ctx, page, shot } = await open('songs', {}, {})
+    await page.getByRole('button', { name: '歌曲' }).click()
+    await shot('list')
+    for (const [i, name] of ['五十音之歌', '蝴蝶', '櫻花櫻花'].entries()) {
+      await page.getByRole('button', { name: new RegExp(name) }).click()
+      await page.locator('.lyrics .hit').first().waitFor({ timeout: 9000 })
+      await page.waitForTimeout(700)
+      await shot(`player${i}`)
+      await page.getByRole('button', { name: '暫停' }).click()
+      await page.getByRole('button', { name: '關閉' }).click()
+    }
+    await ctx.close()
+  },
+  async offline() {
+    const { ctx, page } = await open('offline', { serviceWorkers: 'allow' }, { done: { 'h-a': 1 } })
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await ctx.setOffline(true)
+    await page.reload()
+    await page.getByRole('button', { name: '開始手寫' }).waitFor({ timeout: 5000 })
+    const missing = await page.evaluate(async (list) => (await Promise.all(list.map((p) => fetch(`audio/${p}`).then((r) => !r.ok, () => true).then((bad) => bad && p)))).filter(Boolean), [
+      ...Object.keys(kana.kana).map((id) => `kana/${id}.mp3`),
+      ...words.map((w) => `words/${encodeURIComponent(w[0])}.mp3`),
+      ...['gojuon', 'chocho', 'sakura'].flatMap((s) => [`songs/${s}-voice.mp3`, `songs/${s}-band.mp3`]),
+    ])
+    check(!missing.length, `not available offline: ${missing}`)
+    await ctx.close()
+  },
+  async sizes() {
+    const state = { openAll: true, done: { 'h-a': 3, 'k-a': 1 } }
+    await Promise.all([['small', { viewport: { width: 375, height: 553 } }], ['large', { viewport: { width: 440, height: 880 }, colorScheme: 'dark' }]].map(async ([name, o]) => {
+      const { ctx, page, shot } = await open(name, o, state)
+      await shot('learn')
+      await page.locator('[data-unit=k-w]').click()
+      await page.waitForTimeout(500)
+      await page.getByRole('button', { name: '開始認識' }).click()
+      await play(page, shot)
+      await page.getByRole('button', { name: '完成' }).click()
+      await page.getByRole('button', { name: '開始手寫' }).click()
+      await page.waitForTimeout(300)
+      await shot('write')
+      await page.getByRole('button', { name: '離開' }).click()
+      await page.getByRole('button', { name: '設定' }).click()
+      await page.waitForTimeout(400)
+      await shot('settings')
+      await ctx.close()
+    }))
+  },
+}
+const only = process.env.ONLY?.split(',')
+await Promise.all(Object.entries(jobs).filter(([n]) => !only || only.includes(n)).map(([n, f]) => f().then(() => console.log(`${n} done`), (e) => problems.push(`${n}: ${e.message.split('\n').slice(0, 6).join(' ')}`))))
+await browser.close()
+await server.close()
+console.log(problems.length ? `\n${problems.length} problems\n- ${[...new Set(problems)].join('\n- ')}` : '\nAll good')
+process.exit(problems.length ? 1 : 0)
