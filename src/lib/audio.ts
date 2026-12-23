@@ -1,5 +1,5 @@
 import songFile from '../data/songs.gen.json'
-import { KANA, WORDS, clipId } from '../data/course'
+import { KANA, WORDS, clipId, toKatakana } from '../data/course'
 import { getState } from './store'
 
 export interface Note {
@@ -28,6 +28,8 @@ export interface Song {
   lines: SongLine[]
 }
 export const SONGS = songFile as Record<string, Song>
+/** The song that sings this row. */
+export const songWith = (row: string) => Object.keys(SONGS).find((id) => SONGS[id]!.lines.some((l) => l.row === row))!
 
 type SessionType = 'playback' | 'play-and-record'
 /** iOS mutes Web Audio with the ring switch, and routes it to the earpiece after recording, unless told otherwise. */
@@ -139,8 +141,7 @@ export async function say(text: string, source = getState().voice): Promise<void
   const voice = source === 'phone' ? phoneVoice() : null
   if (voice) {
     // A lone は or へ can be read as a particle; katakana cannot.
-    const k = KANA.get(text)
-    const spoken = k ? String.fromCharCode(k.ch.charCodeAt(0) + (k.script === 'h' ? 96 : 0)) : (WORDS.get(text)?.jp ?? text)
+    const spoken = KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text)
     if (await speakByPhone(spoken, voice, 0.8)) return
     if (mine !== turn) return
   }

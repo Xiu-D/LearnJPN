@@ -28,7 +28,7 @@ def check(sid):
 if __name__ == "__main__":
     bad = 0
     with ProcessPoolExecutor(3) as pool:
-        for sid, rows in pool.map(check, ["gojuon", "chocho", "sakura"]):
+        for sid, rows in pool.map(check, json.loads((ROOT / "src/data/songs.gen.json").read_text("utf8"))):
             c = np.array([r[1] for r in rows]); v = np.array([r[2] for r in rows])
             print(f"{sid}: {len(rows)} notes, median |error| {np.nanmedian(abs(c)):.0f} cents, max {np.nanmax(abs(c)):.0f}, unvoiced {np.isnan(c).sum()}, loudness {v.min():.0f}..{v.max():.0f} dB, latest vowel {max(r[3] for r in rows)} ms")
             off = [f"{x} {e:.0f}c {d:.0f}dB {o}ms" for x, e, d, o in rows if not abs(e) < 50 or d < np.median(v) - 7 or o > 60]

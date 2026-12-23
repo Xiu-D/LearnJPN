@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { loudness } from '../src/lib/recorder'
-import { isOpen, parse, type State } from '../src/lib/store'
+import { isOpen, nextUnit, parse, type State } from '../src/lib/store'
 import { UNITS } from '../src/data/course'
 
 describe('saved data', () => {
   it('survives a round trip and drops damaged parts', () => {
-    const s = parse(JSON.stringify({ v: 1, done: { 'h-a': 2, x: 'no' }, cards: { 'あ:read': { box: 3, due: 9 }, bad: 5, 'い:write': { box: 99, due: 1 }, 'が:read': { box: 1, due: 1 } }, voice: 'app' }))!
+    const s = parse(JSON.stringify({ v: 1, done: { 'h-a': 2, x: 'no' }, cards: { 'あ:read': { box: 3, due: 9 }, bad: 5, 'い:write': { box: 99, due: 1 }, 'っ:read': { box: 1, due: 1 }, 'きゃ:read': { box: 1, due: 2 } }, voice: 'app' }))!
     expect(s.done).toEqual({ 'h-a': 2 })
-    expect(s.cards).toEqual({ 'あ:read': { box: 3, due: 9 }, 'い:write': { box: 6, due: 1 } })
+    expect(s.cards).toEqual({ 'あ:read': { box: 3, due: 9 }, 'い:write': { box: 6, due: 1 }, 'きゃ:read': { box: 1, due: 2 } })
     expect(s.voice).toBe('app')
     expect(parse(JSON.stringify(s))).toEqual(s)
   })
@@ -17,6 +17,25 @@ describe('saved data', () => {
   it('opens a row after the previous one was met and written', () => {
     const at = (n: number) => ({ ...parse('{"v":1}')!, done: { 'h-a': n } }) as State
     expect([0, 1, 2, 3].map((n) => isOpen(at(n), UNITS[1]!))).toEqual([false, false, true, true])
+  })
+})
+
+describe('opening order', () => {
+  const at = (done: Record<string, number>) => ({ ...parse('{"v":1}')!, done }) as State
+  const open = (done: Record<string, number>) => UNITS.filter((u) => isOpen(at(done), u)).map((u) => u.id)
+  const plain = Object.fromEntries(UNITS.filter((u) => u.script === 'h' && u.kind === 'plain').map((u) => [u.id, 3]))
+  it('opens dots and katakana together after plain hiragana', () => {
+    expect(open({ ...plain, 'h-w': 1 })).not.toContain('h-g')
+    expect(open(plain)).toEqual([...Object.keys(plain), 'h-g', 'k-a'])
+    expect(open({ ...plain, 'h-g': 2 })).toContain('h-z')
+  })
+  it('suggests the row begun, then the next one on the same path', () => {
+    expect(nextUnit(at({})).id).toBe('h-a')
+    expect(nextUnit(at(plain)).id).toBe('h-g')
+    expect(nextUnit(at({ ...plain, 'k-a': 2 })).id).toBe('k-a')
+    // Someone already in katakana is not sent back to hiragana.
+    expect(nextUnit(at({ ...plain, 'k-a': 3 })).id).toBe('k-k')
+    expect(nextUnit(at(Object.fromEntries(UNITS.map((u) => [u.id, 3])))).id).toBe('h-a')
   })
 })
 

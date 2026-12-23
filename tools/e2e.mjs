@@ -10,7 +10,7 @@ const read = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url),
 const strokes = read('src/data/strokes.gen.json')
 const kana = read('content/kana.json')
 const idOf = Object.fromEntries(Object.entries(kana.kana).flatMap(([id, k]) => [[k.h, id], [k.k, id]]))
-const clipId = (w) => [...w].map((c) => idOf[c] ?? 'long').join('-')
+const clipId = (w) => w.match(/.[ゃゅょャュョ]?/gu).map((c) => idOf[c] ?? 'long').join('-')
 const words = Object.values(read('content/words.json')).flatMap((s) => Object.values(s).flat())
 
 const server = await preview({ preview: { port: 4199, strictPort: true }, logLevel: 'error' })
@@ -40,8 +40,9 @@ async function open(name, options = {}, state, init, arg) {
 }
 
 async function draw(page, p) {
-  const box = await page.locator('.pad').boundingBox()
-  const at = (i) => [box.x + (p[i] / 109) * box.width, box.y + (p[i + 1] / 109) * box.height]
+  // Where the letter being written is on screen: the second one of きゃ is moved and smaller.
+  const m = await page.locator('.pad .now').evaluate((g) => { const { a, d, e, f } = g.getScreenCTM(); return { a, d, e, f } })
+  const at = (i) => [m.e + p[i] * m.a, m.f + p[i + 1] * m.d]
   await page.mouse.move(...at(0))
   await page.mouse.down()
   for (let i = 2; i < p.length; i += 4) await page.mouse.move(...at(i))
@@ -57,15 +58,15 @@ async function play(page, shot, wrongAt = -1) {
     const now = await page.locator('.exercise').getAttribute('data-ex')
     const step = await page.locator('progress').getAttribute('value')
     const ex = JSON.parse(now)
-    const kind = `${ex.t}${ex.mode ?? ''}${ex.level ?? ''}${ex.recall ? 'recall' : ''}`
+    const kind = `${ex.t}${ex.mode ?? ''}${ex.level ?? ''}${ex.recall ? 'recall' : ''}${ex.sound ? 'sound' : ''}${ex.t === 'write' && ex.ch.length > 1 ? 'two' : ''}`
     if (!seen.has(kind)) {
       seen.add(kind)
-      await page.waitForTimeout(ex.t === 'meet' ? 2600 : 250)
+      await page.waitForTimeout(ex.t === 'meet' ? 2600 : ex.t === 'rule' ? 1500 : 250)
       await shot(kind)
     }
     const press = (t) => page.locator('.exercise').getByRole('button', { name: t, exact: true }).click()
     const key = (k) => page.locator(`.panel [data-key="${k}"]:not([disabled])`).first().click()
-    if (ex.t === 'song' || ex.t === 'meet' || ex.t === 'word') await press('繼續')
+    if (['song', 'meet', 'rule', 'word'].includes(ex.t)) await press('繼續')
     else if (ex.t === 'speak') {
       await page.beforeSpeak?.(ex)
       await page.locator('.exercise').getByRole('button', { name: /^(錄音|重錄)$/ }).click()
@@ -83,8 +84,13 @@ async function play(page, shot, wrongAt = -1) {
       if (ex.t === 'choice') await key(wrong ? ex.options.find((o) => o !== ex.answer) : ex.answer)
       if (ex.t === 'order') for (const c of ex.answer) await key(c)
       if (ex.t === 'write') {
-        if (n === wrongAt) await draw(page, [...strokes[ex.ch][0].p].reverse().flatMap((_, i, a) => (i % 2 ? [] : [a[i + 1], a[i]])))
-        for (const s of strokes[ex.ch]) await draw(page, s.p)
+        if (n === wrongAt) await draw(page, [...strokes[ex.ch[0]][0].p].reverse().flatMap((_, i, a) => (i % 2 ? [] : [a[i + 1], a[i]])))
+        for (const [i, c] of [...ex.ch].entries()) {
+          // The page slides over to the small letter.
+          if (i) await page.waitForTimeout(420), await shot(`second${ex.level}`)
+          for (const s of strokes[c]) await draw(page, s.p)
+        }
+        if (ex.ch.length > 1) await page.waitForTimeout(400), await shot(`both${ex.level}`)
       }
       await page.locator('.verdict').waitFor({ timeout: 4000 })
       const ok = await page.locator('.verdict-ok').count()
@@ -119,6 +125,25 @@ const jobs = {
     await shot('after')
     await ctx.close()
   },
+  /** One row with dots and the longest one with small letters, on a small phone. */
+  async rules() {
+    const plain = Object.fromEntries(kana.rows.filter((r) => !r.kind).map((r) => [`h-${r.id}`, 3]))
+    await Promise.all(['h-p', 'h-ky', 'h-hy', 'k-sh'].map(async (id) => {
+      const { ctx, page, shot } = await open(id, { viewport: { width: 375, height: 553 } }, { openAll: true, done: plain })
+      await page.locator(`[data-unit=${id}]`).click()
+      await page.waitForTimeout(600)
+      await shot('learn')
+      for (const button of ['開始認識', '開始手寫', '開始活用']) {
+        await page.getByRole('button', { name: button }).click()
+        console.log(`  ${id} ${button}: ${await play(page, shot, button === '開始手寫' ? 4 : 5)} steps`)
+        await page.getByRole('button', { name: '完成' }).click()
+      }
+      const s = await page.evaluate(() => JSON.parse(localStorage.learnjpn))
+      const row = kana.rows.find((r) => `h-${r.id}` === id || `k-${r.id}` === id).kana.map((k) => kana.kana[k][id[0]])
+      check(s.done[id] === 3 && row.every((c) => ['read', 'listen', 'write'].every((k) => s.cards[`${c}:${k}`])), `${id}: cards saved for the whole row`)
+      await ctx.close()
+    }))
+  },
   async review() {
     const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5)
     const cards = {}
@@ -143,7 +168,7 @@ const jobs = {
     const { ctx, page, shot } = await open('songs', {}, {})
     await page.getByRole('button', { name: '歌曲' }).click()
     await shot('list')
-    for (const [i, name] of ['五十音之歌', '蝴蝶', '櫻花櫻花'].entries()) {
+    for (const [i, name] of ['五十音之歌', '濁音之歌', '拗音之歌', '蝴蝶', '櫻花櫻花'].entries()) {
       await page.getByRole('button', { name: new RegExp(name) }).click()
       await page.locator('.lyrics .hit').first().waitFor({ timeout: 9000 })
       await page.waitForTimeout(700)
@@ -162,7 +187,7 @@ const jobs = {
     const missing = await page.evaluate(async (list) => (await Promise.all(list.map((p) => fetch(`audio/${p}`).then((r) => !r.ok, () => true).then((bad) => bad && p)))).filter(Boolean), [
       ...Object.keys(kana.kana).map((id) => `kana/${id}.mp3`),
       ...words.map((w) => `words/${clipId(w[0])}.mp3`),
-      ...['gojuon', 'chocho', 'sakura'].flatMap((s) => [`songs/${s}-voice.mp3`, `songs/${s}-band.mp3`]),
+      ...Object.keys(read('content/songs.json')).flatMap((s) => [`songs/${s}-voice.mp3`, `songs/${s}-band.mp3`]),
     ])
     check(!missing.length, `not available offline: ${missing}`)
     await ctx.close()

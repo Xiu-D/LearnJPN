@@ -30,9 +30,9 @@ def to_katakana(s):
 
 
 def long_vowels(s):
-    """Spells ヒコウキ and ヒコーキ the same way."""
+    """Spells ヒコウキ and ヒコーキ, or ハナヂ and ハナジ, the same way."""
     out = ""
-    for c in s.replace("ヲ", "オ").replace("’", ""):
+    for c in s.replace("ヲ", "オ").replace("ヂ", "ジ").replace("ヅ", "ズ").replace("’", ""):
         v = VOWELS.get(out[-1:], "")
         out += "アイウエオ"["aiueo".index(v)] if v and v in "aiueo" and (c == "ー" or (v + c) in ("oウ", "eイ")) else c
     return out
@@ -80,7 +80,7 @@ def build_kana(pool):
 def clip_id(word):
     """Same as clipId in src/data/course.ts."""
     ids = {k[s]: i for i, k in load("kana.json")["kana"].items() for s in ("h", "k")}
-    return "-".join(ids.get(c, "long") for c in word)
+    return "-".join(ids.get(c, "long") for c in re.findall(".[ゃゅょャュョ]?", word))
 
 
 def build_words(pool):
@@ -283,7 +283,7 @@ def band(kind, chords, bars, beat, beats, intro, melody, length, shift):
 
 # ---------------------------------------------------------------- songs
 
-VOWELS = {**{c: "aiueo"[i % 5] for i, c in enumerate("アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロガギグゲゴザジズゼゾダヂヅデドバビブベボ")},
+VOWELS = {**{c: "aiueo"[i % 5] for i, c in enumerate("アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ")},
           "ヤ": "a", "ユ": "u", "ヨ": "o", "ャ": "a", "ュ": "u", "ョ": "o", "ワ": "a", "ヲ": "o", "ン": "n"}
 
 
@@ -312,6 +312,8 @@ def parse(song):
 
 
 def build_song(item):
+    global rng
+    rng = np.random.default_rng(7)  # the same file every time, whichever process builds it
     sid, song = item
     beat = 60 / song["bpm"]
     lines, end = parse(song)

@@ -18,6 +18,9 @@ function byHand(p: Pt[], seed: number, shift: number, wobble: number): Pt[] {
   ])
 }
 
+const isCircle = (p: Pt[]) => Math.hypot(p[0]![0] - p.at(-1)![0], p[0]![1] - p.at(-1)![1]) < 4
+const circle = (x: number, y: number, r: number, from: number, turn: number): Pt[] => Array.from({ length: 30 }, (_, i) => [x + r * Math.cos(from + (turn * i) / 29), y + r * Math.sin(from + (turn * i) / 29)])
+
 describe('handwriting', () => {
   it.each([[0, 6, 1.2], [1, 9, 1.5], [2, 12, 2]] as [Level, number, number][])('accepts an ordinary hand at level %i', (level, shift, wobble) => {
     const failed: string[] = []
@@ -37,6 +40,8 @@ describe('handwriting', () => {
     const wrong: string[] = []
     for (const [ch, list] of Object.entries(refs))
       list.forEach((ref, i) => {
+        // The circle of ぱ may turn either way.
+        if (isCircle(ref)) return
         const v = judge([...ref].reverse(), list, i, 2)
         if (v.ok || v.why !== 'reversed') wrong.push(`${ch}${i + 1}`)
       })
@@ -65,6 +70,29 @@ describe('handwriting', () => {
   })
 
   it('has strokes for every kana', () => {
-    for (const ch of [...KANA.keys(), 'ー']) expect(refs[ch]?.length, ch).toBeGreaterThan(0)
+    for (const ch of [...KANA.keys()].join('') + 'ー') expect(refs[ch]?.length, ch).toBeGreaterThan(0)
+  })
+
+  it('takes the circle of ぱ from any start and in either direction, but not a line or a big loop', () => {
+    const list = refs['ぱ']!
+    const ring = list.at(-1)!
+    const [x, y] = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
+    for (const from of [0, 1.6, 3.1, 4.7]) for (const turn of [5.7, 6.4, -6]) for (const r of [5, 7, 11]) expect(judge(circle(x + 4, y - 3, r, from, turn), list, 3, 2).ok, `${from} ${turn} ${r}`).toBe(true)
+    expect(judge([[x - 6, y], [x + 8, y + 6]], list, 3, 2).ok).toBe(false)
+    expect(judge(circle(x, y, 22, 0, 6.2), list, 3, 2).ok).toBe(false)
+    expect(judge(circle(x - 40, y + 30, 7, 0, 6.2), list, 3, 2).ok).toBe(false)
+  })
+
+  it('forgives the length of the dots of が', () => {
+    const list = refs['が']!
+    const dot = list[3]!
+    const [a, b] = [dot[0]!, dot.at(-1)!]
+    for (const k of [0.7, 1.5, 2]) expect(judge([a, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]], list, 3, 1).ok, `${k}`).toBe(true)
+  })
+
+  it('asks for a smaller letter when ゃ fills the box', () => {
+    const grown = (k: number) => refs['ゃ']![0]!.map(([x, y]): Pt => [54 + (x - 54) * k, 60 + (y - 60) * k])
+    expect(judge(grown(1.1), refs['ゃ']!, 0, 2, true).ok).toBe(true)
+    expect(judge(grown(1.6), refs['ゃ']!, 0, 2, true)).toMatchObject({ ok: false, why: 'big' })
   })
 })

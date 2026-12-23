@@ -383,7 +383,13 @@ small {
 .hero h1 small {
   font-size: 1rem;
 }
+.hero-kana span {
+  display: inline-block;
+  margin-inline: 0.5em;
+  white-space: nowrap;
+}
 .hero-kana {
+  text-align: center;
   font-size: 1.35rem;
   letter-spacing: 0.12em;
 }
@@ -438,6 +444,18 @@ small {
 .how h2 {
   font-size: 1.2rem;
 }
+.shelf h3,
+.grid50 h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 20px;
+  font-size: 1rem;
+}
+.shelf h3 small,
+.grid50 h3 small {
+  color: var(--soft);
+}
 .shelf ul {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -487,6 +505,9 @@ small {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
+}
+.grid-three {
+  grid-template-columns: repeat(3, 1fr);
 }
 .grid-row button {
   display: grid;
@@ -775,9 +796,14 @@ progress::-webkit-progress-value {
 .card-word .pic {
   font-size: 4.6rem;
 }
+.card-word.card-big > strong.kana {
+  --room: calc(min(66vw, 38vh, 300px) - 36px);
+}
 .card-word .kana:last-child,
 .card-word strong {
-  font-size: 2.4rem;
+  --room: calc(100vw - 110px);
+  font-size: min(2.4rem, var(--room) / var(--letters, 1));
+  white-space: nowrap;
   line-height: 1.3;
 }
 .corner {
@@ -793,12 +819,19 @@ progress::-webkit-progress-value {
   background: var(--field);
   color: var(--on);
 }
+.corner-two {
+  font-size: 1.15rem;
+}
 .kana-big {
   font-size: 8rem;
   line-height: 1.15;
 }
+.kana-big.kana-two {
+  font-size: 6.2rem;
+  white-space: nowrap;
+}
 .word-big {
-  font-size: clamp(2rem, 13vw, 3.6rem);
+  font-size: min(13vw, 3.6rem, (100vw - 110px) / var(--letters, 1));
   white-space: nowrap;
 }
 .romaji-big {
@@ -860,6 +893,7 @@ progress::-webkit-progress-value {
 }
 .tile {
   min-width: 52px;
+  padding-inline: 7px;
   min-height: 56px;
   border-radius: 12px;
   background: #fff;
@@ -943,6 +977,72 @@ progress::-webkit-progress-value {
   opacity: 0.18;
 }
 
+/* Kana made by a rule */
+.rule-row {
+  display: flex;
+  gap: 8px;
+}
+.rule-row li {
+  flex: 1;
+}
+.rule-row button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 4px 0 8px;
+  border-radius: 14px;
+  background: var(--tint);
+  line-height: 1.25;
+}
+.rule-row .kana {
+  font-size: 1.9rem;
+}
+.rule-row [aria-pressed='true'] {
+  background: var(--field);
+  color: var(--on);
+}
+.rule-sound:empty {
+  display: none;
+}
+.blend {
+  display: block;
+  width: 100%;
+}
+.blend .kana {
+  font-size: 94px;
+}
+.blend-small {
+  transform-box: fill-box;
+  transform-origin: 20% 90%;
+  animation: shrink 1.3s ease-in-out backwards;
+}
+.blend-part,
+.blend-whole {
+  text-anchor: middle;
+  font-size: 30px;
+}
+.blend-part {
+  opacity: 0;
+  animation: part 1.1s ease-in backwards;
+}
+.blend-whole {
+  font-size: 36px;
+  fill: #b92c1a;
+  animation: show 0.3s 1s backwards;
+}
+@keyframes shrink {
+  0%,
+  45% {
+    transform: translateX(2px) scale(1.3);
+  }
+}
+@keyframes part {
+  0%,
+  60% {
+    opacity: 1;
+  }
+}
+
 /* Handwriting */
 .stage-write {
   background: var(--panel);
@@ -967,6 +1067,9 @@ progress::-webkit-progress-value {
   font-size: 2.6rem;
   line-height: 1.2;
 }
+.write-what small .kana {
+  font-size: inherit;
+}
 .write-what .round {
   background: #fff;
   color: #221d33;
@@ -981,6 +1084,9 @@ progress::-webkit-progress-value {
   background: #fff;
   box-shadow: inset 0 0 0 3px var(--field), 0 0 0 1px var(--line);
   touch-action: none;
+}
+.page {
+  transition: transform 0.35s ease-in-out;
 }
 .pad-done {
   animation: hop-pad 0.4s;
@@ -1027,6 +1133,9 @@ progress::-webkit-progress-value {
   stroke: #ec8a7c;
   stroke-dasharray: 1;
   animation: draw 0.9s ease-in-out backwards;
+}
+.mark {
+  stroke: #b92c1a;
 }
 .drawn {
   stroke-dasharray: 1;
@@ -1123,9 +1232,18 @@ progress::-webkit-progress-value {
   width: min(48vw, 30vh, 240px);
   margin-block: 14px;
 }
+.big-fox-less {
+  width: min(34vw, 19vh, 200px);
+  margin-block: 0;
+}
 .sing-row {
   display: flex;
   gap: 6px;
+}
+.sing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 4px 8px;
 }
 .sing-row li {
   display: grid;
@@ -1144,6 +1262,14 @@ progress::-webkit-progress-value {
   background: #fff;
   color: #221d33;
   transform: translateY(-12px);
+}
+.sing-grid li {
+  width: auto;
+  padding: 2px 0 5px;
+  font-size: 1.7rem;
+}
+.sing-grid .on {
+  transform: scale(1.12);
 }
 .finish h1 {
   font-size: 1.8rem;
@@ -1263,6 +1389,31 @@ progress::-webkit-progress-value {
   to {
     transform: translate(70px, 110vh) rotate(420deg);
   }
+}
+.scene-mark {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.cover-kana {
+  font-size: 2.3rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.cover-pairs {
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-around;
+}
+.cover-pairs span {
+  display: flex;
+  align-items: end;
+}
+.cover-pairs .fox {
+  width: 50px;
+}
+.cover-pairs .fox + .fox {
+  width: 30px;
 }
 .butterfly {
   position: absolute;

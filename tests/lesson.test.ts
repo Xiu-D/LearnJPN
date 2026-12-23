@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { UNITS, WORDS, soundOf, type Stage } from '../src/data/course'
-import { buildLesson, buildReview, cardFor, options, REVIEW_SIZE, type Exercise } from '../src/lib/lesson'
+import { KANA, UNITS, WORDS, clipId, enlarge, hasTwin, kanaIn, lookalikes, soundOf, type Stage } from '../src/data/course'
+import { buildLesson, buildReview, cardFor, options, pictures, REVIEW_SIZE, type Exercise } from '../src/lib/lesson'
 import { cardId, dayNumber, grade, mastery, type Cards } from '../src/lib/srs'
 
 function rngFrom(seed: number) {
@@ -16,19 +16,35 @@ describe('course content', () => {
   it('spells every word with kana already taught', () => {
     UNITS.forEach((u, i) => {
       const known = learnt(u, i)
-      for (const w of u.words) expect([...w.kana].filter((c) => !known.has(c)), w.kana).toEqual([])
+      for (const w of u.words) expect(kanaIn(w.kana).filter((c) => !known.has(c)), w.kana).toEqual([])
     })
   })
   it('uses every kana of a row in its own words, except where Japanese has none', () => {
-    const missing = UNITS.flatMap((u) => u.kana.map((k) => k.ch).filter((c) => !u.words.some((w) => w.kana.includes(c))))
-    expect(missing.join('')).toBe('イウホヲ')
+    const missing = UNITS.flatMap((u) => u.kana.map((k) => k.ch).filter((c) => !u.words.some((w) => kanaIn(w.kana).includes(c))))
+    expect(missing.join(' ')).toBe('ぴゃ ぴゅ みゅ イ ウ ホ ヲ ヂ ヅ キョ ギュ ギョ ニャ ヒャ ヒョ ビャ ビョ ピャ ピョ ミョ')
   })
   it('gives every word its own picture', () => {
     const pics = [...WORDS.values()].map((w) => w.pic)
     expect(pics.filter((p, i) => pics.indexOf(p) !== i)).toEqual([])
   })
-  it('has 46 kana in each script', () => {
-    for (const s of ['h', 'k']) expect(UNITS.filter((u) => u.script === s).flatMap((u) => u.kana)).toHaveLength(46)
+  it('has 46 plain kana, 25 with dots and 33 blends in each script, each with its own clip name', () => {
+    for (const s of ['h', 'k']) expect((['plain', 'voiced', 'blend'] as const).map((kind) => UNITS.filter((u) => u.script === s && u.kind === kind).flatMap((u) => u.kana).length)).toEqual([46, 25, 33])
+    const clips = [...WORDS.keys()].map(clipId)
+    expect(clips.filter((c, i) => clips.indexOf(c) !== i)).toEqual([])
+  })
+  it('makes each kana from the right one', () => {
+    for (const k of KANA.values()) {
+      if (k.ch.length > 1) expect(k.from, k.ch).toBe(k.ch[0])
+      // Unicode spells が as か plus a mark.
+      else if (k.from) expect(k.ch.normalize('NFD')[0], k.ch).toBe(k.from)
+    }
+  })
+  it('knows which kana look or sound alike', () => {
+    expect(lookalikes('は')).toEqual(expect.arrayContaining(['ば', 'ぱ', 'ほ', 'ま']))
+    expect(lookalikes('びゃ').sort()).toEqual(['ひゃ', 'ぴゃ'])
+    expect([...KANA.keys()].filter(hasTwin).join('')).toBe('おをじずぢづオヲジズヂヅ')
+    expect(kanaIn('ちょうちょう')).toEqual(['ちょ', 'う', 'ちょ', 'う'])
+    expect(kanaIn('コミュニケーション')).toEqual(['コ', 'ミュ', 'ニ', 'ケ', 'ー', 'ショ', 'ン'])
   })
 })
 
@@ -39,7 +55,7 @@ describe('lessons', () => {
   it('never show a kana before it is taught', () => {
     for (const { u, i, ex } of plans) {
       const known = learnt(u, i)
-      const shown = ex.flatMap((e) => (e.t === 'karuta' ? e.board : e.t === 'order' ? e.tiles : e.t === 'write' || e.t === 'meet' ? [e.ch] : e.t === 'choice' && !WORDS.has(e.answer) ? e.options : []))
+      const shown = ex.flatMap((e) => (e.t === 'karuta' ? e.board : e.t === 'order' ? (e.sound ? [] : e.tiles) : e.t === 'rule' ? e.list : e.t === 'write' || e.t === 'meet' ? [e.ch] : e.t === 'choice' && !WORDS.has(e.answer) ? e.options : []))
       expect(shown.filter((c) => !known.has(c)), u.id).toEqual([])
     }
   })
@@ -63,6 +79,30 @@ describe('lessons', () => {
         }
       }
   })
+  it('teach, ask and write every kana of the row', () => {
+    for (const { u, stage, ex } of plans) {
+      const row = u.kana.map((k) => k.ch).sort()
+      const cards = new Set(ex.flatMap((e) => (e.t === 'karuta' ? e.calls.map((c) => cardId(c, 'listen')) : [cardFor(e)])))
+      if (stage === 0) {
+        expect(ex.flatMap((e) => (e.t === 'meet' ? [e.ch] : e.t === 'rule' ? e.list : [])).sort(), u.id).toEqual(row)
+        expect(row.filter((c) => !cards.has(cardId(c, 'read')) || !cards.has(cardId(c, 'listen'))), u.id).toEqual([])
+      }
+      if (stage === 1) expect(row.filter((c) => !cards.has(cardId(c, 'write'))), u.id).toEqual([])
+    }
+  })
+  it('put a full-size や in the way when きゃ is spelled', () => {
+    const spelled = plans.flatMap((p) => p.ex).filter((e): e is Extract<Exercise, { t: 'order' }> => e.t === 'order' && !!e.sound)
+    expect(spelled.length).toBeGreaterThan(20)
+    for (const e of spelled) {
+      expect(e.answer.join('')).toBe(e.sound)
+      expect(e.tiles).toContain(enlarge(e.answer[1]!))
+      expect(new Set(e.tiles).size).toBe(5)
+    }
+  })
+  it('sets びよういん against びょういん', () => {
+    const known = [...WORDS.values()].filter((w) => /[ぁ-ん]/.test(w.kana))
+    for (let seed = 1; seed < 9; seed++) expect(pictures('びょういん', known, rngFrom(seed))).toContain('びよういん')
+  })
   it('brings up words not practised yet first', () => {
     const u = UNITS[1]!
     const seen = Object.fromEntries(u.words.slice(0, 4).map((w) => [w.kana, 1]))
@@ -77,7 +117,7 @@ describe('lessons', () => {
 
 describe('spelling', () => {
   it('never offers a tile that sounds like a kana in the word', () => {
-    for (const u of UNITS.filter((x) => x.row === 'w'))
+    for (const u of UNITS.filter((x) => 'w z d'.includes(x.row)))
       for (let seed = 1; seed <= 200; seed++)
         for (const e of buildLesson(u, 2, {}, rngFrom(seed * 7919)))
           if (e.t === 'order') {

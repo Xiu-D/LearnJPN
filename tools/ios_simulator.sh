@@ -1,5 +1,5 @@
 #!/bin/bash
-# Opens the app in an iPhone simulator and runs src/selftest.ts there. Needs a Mac with Xcode, and node_modules.
+# Opens the app in an iPhone simulator and runs src/selftest.tsx there. Needs a Mac with Xcode, and node_modules.
 #   tools/ios_simulator.sh <folder for screenshots and selftest.json>
 set -euo pipefail
 mkdir -p "$1"; out=$(cd "$1" && pwd)
@@ -45,14 +45,20 @@ xcrun simctl privacy "$phone" grant microphone $id
 sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/TCC/TCC.db" \
   "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags) VALUES ('kTCCServiceSpeechRecognition', '$id', 0, 2, 2, 1, 0)" || echo "could not allow speech recognition"
 start selftest
-for _ in $(seq 60); do
+shown=
+for _ in $(seq 90); do
   sleep 4
   plist="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences/$id.plist"
   plutil -extract 'CapacitorStorage\.selftest' raw -o "$out/selftest.json" "$plist" 2>/dev/null || true
+  # The lesson part waits at each step for its picture.
+  step=$(sed -n 's/.*"step":"\([a-z]*\)".*/\1/p' "$out/selftest.json" 2>/dev/null || true)
+  if [ -n "$step" ] && [ "$step" != "$shown" ]; then
+    xcrun simctl io "$phone" screenshot "$out/lesson-$step.png"
+    shown=$step
+  fi
   grep -q '"done":true' "$out/selftest.json" 2>/dev/null && break
 done
-xcrun simctl io "$phone" screenshot "$out/selftest.png"
 cat "$out/selftest.json"
 node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1]))
-  if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"
+  if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length || !r.wrote) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"

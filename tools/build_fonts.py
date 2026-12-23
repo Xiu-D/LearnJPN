@@ -25,7 +25,7 @@ def used_japanese():
     kana = json.loads((ROOT / "content/kana.json").read_text("utf8"))["kana"].values()
     words = json.loads((ROOT / "content/words.json").read_text("utf8"))
     songs = json.loads((ROOT / "content/songs.json").read_text("utf8")).values()
-    return KANA + "行" + "".join(s["title"] for s in songs) + "".join(k["oh"] + k["ok"] for k in kana) + "".join(w[0] + w[1] for s in words.values() for r in s.values() for w in r)
+    return KANA + "行" + "".join(s["title"] for s in songs) + "".join(k.get("oh", "") + k.get("ok", "") for k in kana) + "".join(w[0] + w[1] for s in words.values() for r in s.values() for w in r)
 
 
 def build(folder, prefix, weight, text, out, name):

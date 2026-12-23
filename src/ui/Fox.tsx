@@ -83,7 +83,7 @@ export function Fox({ color = '#d63a24', on = '#fff', stage = 0, crest = '', mou
             <ellipse cx="120" cy="195" rx="14" ry="7.5" fill={c.dark} />
             <path d="M64 139q36 15 72 0l5 14q-7 33-41 34-34-1-41-34z" fill={bare ? 'var(--bg)' : color} stroke={bare ? 'none' : FUR.pale} strokeWidth="3" />
             {!bare && <path d="M64 139q36 15 72 0l2.5 7q-38 15-77 0z" opacity="0.16" />}
-            <text x="100" y="179" textAnchor="middle" className="kana" fontSize="26" fill={bare ? 'var(--soft)' : on}>
+            <text x="100" y="179" textAnchor="middle" className="kana" fontSize={crest.length > 1 ? 22 : 26} fill={bare ? 'var(--soft)' : on}>
               {crest}
             </text>
           </>

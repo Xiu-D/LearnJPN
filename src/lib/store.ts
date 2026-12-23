@@ -82,9 +82,13 @@ export const sawWord = (w: string) => setState((s) => ({ words: { ...s.words, [w
 export const finish = (unit: string, stage: number) => setState((s) => ({ done: { ...s.done, [unit]: Math.max(s.done[unit] ?? 0, stage + 1) } }))
 
 export const stagesDone = (s: State, u: Unit) => Math.min(3, s.done[u.id] ?? 0)
-/** A row opens once the one before it has been met and written. Katakana follows hiragana. */
+/** A row opens once the one before it has been met and written. After plain hiragana, both its dots and katakana open. */
 export const isOpen = (s: State, u: Unit) => {
-  const i = UNITS.indexOf(u)
-  return i === 0 || s.openAll || stagesDone(s, u) > 0 || stagesDone(s, UNITS[i - 1]!) >= 2
+  return !u.after || s.openAll || stagesDone(s, u) > 0 || (s.done[u.after] ?? 0) >= 2
 }
-export const nextUnit = (s: State) => UNITS.find((u) => isOpen(s, u) && stagesDone(s, u) < 3) ?? UNITS[0]!
+/** A row already begun, else the one after the furthest row reached, else whatever is left. */
+export const nextUnit = (s: State) => {
+  const open = UNITS.filter((u) => isOpen(s, u) && stagesDone(s, u) < 3)
+  const furthest = UNITS.findLastIndex((u) => stagesDone(s, u) > 0)
+  return open.find((u) => stagesDone(s, u) > 0) ?? open.find((u) => UNITS.indexOf(u) > furthest) ?? open[0] ?? UNITS[0]!
+}

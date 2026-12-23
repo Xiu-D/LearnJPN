@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { UNITS, WORDS, kanaOf, type Unit, type Word } from '../data/course'
-import { clipOf, cue, load, playBuffer, say, stopAll } from '../lib/audio'
+import { KANA, UNITS, WORDS, hasTwin, kanaIn, kanaOf, sizeTwin, unitOf, type Unit, type Word } from '../data/course'
+import { clipOf, cue, load, playBuffer, say, songWith, stopAll } from '../lib/audio'
 import type { Exercise } from '../lib/lesson'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
 import { askToHear, canJudge, hear, type Grade } from '../lib/speech'
 import { Icon, SayButton } from './bits'
 import { Fox, type Mouth } from './Fox'
-import { StrokeAnim, WritePad } from './Strokes'
+import { Blend, StrokeAnim, WritePad } from './Strokes'
 import { useSong } from './useSong'
 
 type Of<T extends Exercise['t']> = Extract<Exercise, { t: T }>
@@ -30,24 +30,24 @@ const Next = ({ onClick, children = '繼續' }: { onClick: () => void; children?
 
 /** Listen to the row once, then sing it over the band alone. */
 export function SongIntro({ ex, unit, onNext }: Props<'song'> & { unit: Unit }) {
-  const { song, state, part, note, line, play } = useSong('gojuon')
-  const index = song.lines.findIndex((l) => l.row === ex.row)
-  const l = song.lines[index]!
-  const both = () => play([{ from: l.start, to: l.end, voice: true }, { from: l.start, to: l.end, voice: false }])
+  const { song, state, part, note, play } = useSong(songWith(ex.row))
+  const lines = song.lines.filter((l) => l.row === ex.row)
+  const span = { from: lines[0]!.start, to: lines.at(-1)!.end }
+  const both = () => play([{ ...span, voice: true }, { ...span, voice: false }])
   useEffect(() => void both(), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const at = line === index && note ? l.notes.indexOf(note) : -1
+  const now = note && KANA.get(note.x)?.id
   return (
     <>
       <div className="stage">
         <h2 className="ask">{part === 1 ? '換你唱' : '先聽一次'}</h2>
-        <div className="fox-spot big-fox">
+        <div className={`fox-spot big-fox ${unit.kind === 'blend' ? 'big-fox-less' : ''}`}>
           <Fox color={unit.color} on={unit.on} crest={unit.kana[0]!.ch} mood={state === 'playing' ? 'sing' : 'still'} mouth={(part === 0 && (note?.v as Mouth)) || ''} />
         </div>
-        <ol className="sing-row kana">
-          {unit.kana.map((k, i) => (
-            <li key={k.ch} className={i === at ? 'on' : ''}>
+        <ol className={`sing-row kana ${unit.kind === 'blend' ? 'sing-grid' : ''}`}>
+          {unit.kana.map((k) => (
+            <li key={k.ch} className={k.id === now ? 'on' : ''}>
               {k.ch}
-              <small>{k.id}</small>
+              <small>{k.romaji}</small>
             </li>
           ))}
         </ol>
@@ -76,7 +76,7 @@ export function Meet({ ex, onNext }: Props<'meet'>) {
       </div>
       <div className="panel">
         <div className="fact">
-          <strong className="romaji">{k.id}</strong>
+          <strong className="romaji">{k.romaji}</strong>
           <SayButton text={k.ch} />
         </div>
         <p>{k.tip}</p>
@@ -87,16 +87,71 @@ export function Meet({ ex, onNext }: Props<'meet'>) {
   )
 }
 
+/** Lets a long word such as コミュニケーション shrink to stay on one line. */
+const fit = (text: string) => ({ '--letters': text.length }) as React.CSSProperties
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+/** A few kana at once, because one rule makes them all from kana already known. Plays through them, then they can be tapped. */
+export function Rule({ ex, onNext }: Props<'rule'>) {
+  const [at, setAt] = useState(0)
+  const [run, setRun] = useState(0)
+  const job = useRef(0)
+  const k = kanaOf(ex.list[at]!)
+  const unit = unitOf(k.ch)
+  const show = async (i: number) => {
+    setAt(i)
+    setRun((r) => r + 1)
+    const mine = job.current
+    // Say it once the letters have come together.
+    await wait(900)
+    if (mine === job.current) await Promise.all([say(ex.list[i]!), wait(1200)])
+  }
+  useEffect(() => {
+    const mine = ++job.current
+    void (async () => {
+      for (let i = 0; i < ex.list.length && mine === job.current; i++) await show(i)
+    })()
+    return () => void job.current++
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ex])
+  return (
+    <>
+      <div className="stage">
+        <div className="card card-big">{unit.kind === 'blend' ? <Blend ch={k.ch} run={run} /> : <StrokeAnim ch={k.ch} onto={k.from} run={run} />}</div>
+      </div>
+      <div className="panel">
+        <ul className="rule-row">
+          {ex.list.map((c, i) => (
+            <li key={c}>
+              <button aria-pressed={i === at} onClick={() => (job.current++, void show(i))}>
+                <span className="kana">{c}</span>
+                <small>{kanaOf(c).romaji}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p>{unit.rule}</p>
+        <p className="soft rule-sound">{k.sound}</p>
+        <Next onClick={onNext} />
+      </div>
+    </>
+  )
+}
+
 export function WordCard({ ex, onNext }: Props<'word'>) {
   const w = WORDS.get(ex.word)!
+  const first = kanaIn(w.kana)[0]!
+  const twin = sizeTwin(w)
   useSayOnce(ex.word)
   return (
     <>
       <div className="stage">
         <div className="card card-big card-word">
-          <span className="corner kana">{w.kana[0]}</span>
+          <span className={`corner kana ${first.length > 1 ? 'corner-two' : ''}`}>{first}</span>
           <span className="pic">{w.pic}</span>
-          <strong className="kana">{w.kana}</strong>
+          <strong className="kana" style={fit(w.kana)}>
+            {w.kana}
+          </strong>
         </div>
       </div>
       <div className="panel">
@@ -107,6 +162,11 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
           </span>
           <SayButton text={w.kana} />
         </div>
+        {twin && (
+          <p className="note">
+            看清楚字的大小：<span className="kana">{twin.kana}</span> 是{twin.zh}。
+          </p>
+        )}
         <Next onClick={onNext} />
       </div>
     </>
@@ -127,12 +187,12 @@ export function Choice({ ex, onAnswer }: Props<'choice'>) {
   const picture = ex.mode.endsWith('picture')
   const word = WORDS.get(ex.answer)
   useSayOnce(bySound ? ex.answer : null)
-  const label = (o: string) => (picture ? WORDS.get(o)!.pic : ex.mode === 'kana-romaji' ? kanaOf(o).id : o)
+  const label = (o: string) => (picture ? WORDS.get(o)!.pic : ex.mode === 'kana-romaji' ? kanaOf(o).romaji : o)
   const pick = (o: string) => {
     if (picked) return
     setPicked(o)
     if (!bySound) void say(ex.answer)
-    onAnswer(o === ex.answer, picture ? `${word!.kana}：${word!.zh}` : `${ex.answer} 唸 ${kanaOf(ex.answer).id}`)
+    onAnswer(o === ex.answer, picture ? `${word!.kana}：${word!.zh}` : `${ex.answer} 唸 ${kanaOf(ex.answer).romaji}`)
   }
   return (
     <>
@@ -142,7 +202,7 @@ export function Choice({ ex, onAnswer }: Props<'choice'>) {
           <SayButton text={ex.answer} big />
         ) : (
           <div className="card">
-            <strong className={ex.mode === 'romaji-kana' ? 'romaji-big' : `kana ${picture ? 'word-big' : 'kana-big'}`}>{ex.mode === 'romaji-kana' ? kanaOf(ex.answer).id : ex.answer}</strong>
+            <strong style={fit(ex.answer)} className={ex.mode === 'romaji-kana' ? 'romaji-big' : `kana ${picture ? 'word-big' : ex.answer.length > 1 ? 'kana-big kana-two' : 'kana-big'}`}>{ex.mode === 'romaji-kana' ? kanaOf(ex.answer).romaji : ex.answer}</strong>
           </div>
         )}
       </div>
@@ -218,7 +278,8 @@ export function Karuta({ ex, onCall, onNext }: Props<'karuta'> & { onCall: (ch: 
 export function Write({ ex, onAnswer }: Props<'write'>) {
   const k = kanaOf(ex.ch)
   useSayOnce(ex.ch)
-  const twin = k.id === 'o' || k.id === 'wo'
+  // お and を, or じ and ぢ, sound the same: say which one is meant.
+  const twin = hasTwin(k.ch)
   const title = ex.level === 0 ? '照著描一次' : ex.level === 1 ? '自己寫寫看' : ex.heard ? '聽到什麼就寫什麼' : '憑記憶寫出來'
   return (
     <div className="stage stage-write">
@@ -226,8 +287,15 @@ export function Write({ ex, onAnswer }: Props<'write'>) {
         <h2 className="ask">{title}</h2>
         <p className="write-what">
           {ex.level < 2 && <span className="kana">{k.ch}</span>}
-          {(!ex.heard || twin) && <span className="romaji">{k.id}</span>}
-          <small>{k.script === 'h' ? '平假名' : '片假名'}</small>
+          {(!ex.heard || twin) && <span className="romaji">{k.romaji}</span>}
+          <small>
+            {k.script === 'h' ? '平假名' : '片假名'}
+            {twin && (
+              <>
+                ，<span className="kana">{unitOf(k.ch).name}</span>
+              </>
+            )}
+          </small>
           <SayButton text={ex.ch} />
         </p>
       </div>
@@ -240,7 +308,8 @@ export function Order({ ex, onAnswer }: Props<'order'>) {
   const [slots, setSlots] = useState<number[]>([])
   const [result, setResult] = useState<boolean | null>(null)
   const w = ex.word ? WORDS.get(ex.word)! : null
-  useSayOnce(ex.word ?? null)
+  const spoken = ex.word ?? ex.sound
+  useSayOnce(spoken ?? null)
   const put = (i: number) => {
     if (result !== null || slots.includes(i)) return
     cue('tap')
@@ -249,18 +318,24 @@ export function Order({ ex, onAnswer }: Props<'order'>) {
     if (next.length < ex.answer.length) return
     const ok = next.map((n) => ex.tiles[n]).join() === ex.answer.join()
     setResult(ok)
-    if (w) void say(w.kana)
-    onAnswer(ok, `正確順序：${ex.answer.join(w ? '' : ' ')}`)
+    if (spoken) void say(spoken)
+    onAnswer(ok, `正確順序：${ex.answer.join(w ? '' : ' ')}${ex.sound ? '，後面要用小字' : ''}`)
   }
   return (
     <>
       <div className="stage">
-        <h2 className="ask">{w ? '拼出這個字' : '照順序排好'}</h2>
+        <h2 className="ask">{w ? '拼出這個字' : ex.sound ? '拼出這個音' : '照順序排好'}</h2>
         {w && (
           <div className="spell">
             <span className="pic">{w.pic}</span>
             <b>{w.zh}</b>
             <SayButton text={w.kana} />
+          </div>
+        )}
+        {ex.sound && (
+          <div className="spell">
+            <b className="romaji">{kanaOf(ex.sound).romaji}</b>
+            <SayButton text={ex.sound} />
           </div>
         )}
         <div className={`slots kana ${result === null ? '' : result ? 'right' : 'wrong'}`} aria-label="你的答案">
@@ -302,7 +377,7 @@ const GRADES: Record<Exclude<Grade['grade'], 'other'>, string> = {
   none: '沒聽出來。靠近手機，慢慢說一次。',
 }
 /** iOS often mishears two-mora words, even said well, so a miss there is no proof of a mistake. */
-const isShort = (w: Word) => w.kana.length < 3
+const isShort = (w: Word) => kanaIn(w.kana).length < 3
 const moodOf = (g: Grade | null, w: Word) => (g?.grade === 'clear' ? 'happy' : g?.grade === 'other' && !isShort(w) ? 'fall' : 'still')
 
 /**
@@ -399,7 +474,11 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
         <h2 className="ask">{ex.recall ? '看圖說日文' : '跟著說'}</h2>
         <div className="card card-word">
           <span className="pic">{w.pic}</span>
-          {open && <strong className="kana">{w.kana}</strong>}
+          {open && (
+            <strong className="kana" style={fit(w.kana)}>
+              {w.kana}
+            </strong>
+          )}
           <span className="soft">{w.zh}</span>
         </div>
       </div>

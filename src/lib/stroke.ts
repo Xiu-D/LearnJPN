@@ -2,7 +2,7 @@
 
 export type Pt = readonly [number, number]
 export type Level = 0 | 1 | 2
-export type Verdict = { ok: true } | { ok: false; why: 'short' | 'reversed' | 'order' | 'shape' | 'place'; expected?: number }
+export type Verdict = { ok: true } | { ok: false; why: 'short' | 'reversed' | 'order' | 'shape' | 'place' | 'big'; expected?: number }
 
 export const GRID = 109
 const N = 24
@@ -65,19 +65,35 @@ function compare(drawn: Pt[], ref: Pt[]) {
       along += (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1)
     }
   }
-  return { place: place / N, shape: shape / N, along: along / (N - STEP), ratio: pathLength(a) / pathLength(ref) }
+  return { place: place / N, shape: shape / N, along: along / (N - STEP), ratio: pathLength(a) / pathLength(ref), extra: pathLength(a) - pathLength(ref) }
 }
 
 /** Mean distance once both strokes are centred. Ordinary handwriting stays below; る written for そ does not. */
 const SHAPE = 10.6
 const ALONG = 0.7
-const fits = (c: ReturnType<typeof compare>, tol: number) => c.place < tol && c.shape < SHAPE && c.along > ALONG && c.ratio > 0.5 && c.ratio < 1.75
+/** Dots such as those of が are a few millimetres long; a finger easily makes one twice that. */
+const SLACK = 14
+/** How much a small ゃ may outgrow its model. や is a quarter larger, and someone filling the box goes further. */
+const TOO_BIG = 1.45
+const fits = (c: ReturnType<typeof compare>, tol: number) => c.place < tol && c.shape < SHAPE && c.along > ALONG && c.ratio > 0.5 && (c.ratio < 1.75 || c.extra < SLACK)
 
-export function judge(drawn: Pt[], refs: Pt[][], index: number, level: Level): Verdict {
+/** The circle of ぱ: where it starts and which way it turns makes no difference to the reader. */
+const isRing = (p: Pt[]) => dist(p[0]!, p.at(-1)!) < 4 && pathLength(p) < 60
+const isRound = (drawn: Pt[], ref: Pt[], tol: number) => {
+  const a = resample(smooth(drawn))
+  const [c, r] = [centre(a), pathLength(ref) / (2 * Math.PI)]
+  const away = a.map((p) => dist(p, c))
+  return dist(c, centre(ref)) < tol && dist(a[0]!, a.at(-1)!) < r * 1.5 && Math.min(...away) > r * 0.35 && Math.max(...away) < r * 2.4
+}
+
+/** `small`: the letter is a small ゃ, ゅ or ょ, so its size matters. */
+export function judge(drawn: Pt[], refs: Pt[][], index: number, level: Level, small = false): Verdict {
   const tol = TOLERANCE[level]
   const ref = refs[index]!
   if (drawn.length < 2 || pathLength(drawn) < Math.min(6, pathLength(ref) * 0.4)) return { ok: false, why: 'short' }
+  if (isRing(ref)) return isRound(drawn, ref, tol) ? { ok: true } : { ok: false, why: 'shape' }
   const c = compare(drawn, ref)
+  if (small && c.ratio > TOO_BIG && c.along > ALONG) return { ok: false, why: 'big' }
   if (fits(c, tol)) return { ok: true }
   if (fits(compare([...drawn].reverse(), ref), tol)) return { ok: false, why: 'reversed' }
   const later = refs.findIndex((r, i) => i > index && fits(compare(drawn, r), tol))

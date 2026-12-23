@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
-import { STAGES, UNITS, WORDS, type Script, type Stage, type Unit } from '../data/course'
+import { STAGES, UNITS, WORDS, kanaIn, kanaOf, type Kana, type Kind, type Script, type Stage, type Unit } from '../data/course'
 import { SONGS, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
@@ -9,11 +9,23 @@ import { getState, isOpen, nextUnit, parse, reset, setState, stagesDone, useStor
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox, type Mouth } from './Fox'
 import type { Plan } from './Session'
-import { StrokeAnim } from './Strokes'
+import { Blend, StrokeAnim } from './Strokes'
 import { useSong } from './useSong'
 
 type Start = (p: Plan) => void
 const SCRIPT = { h: '平假名', k: '片假名' } as const
+/** Heading and a reminder of the rule, per script. */
+const KINDS: Record<Exclude<Kind, 'plain'>, { name: string; h: string; k: string }> = {
+  voiced: { name: '濁音、半濁音', h: 'か 加點變 が', k: 'カ 加點變 ガ' },
+  blend: { name: '拗音', h: 'き 加小字變 きゃ', k: 'キ 加小字變 キャ' },
+}
+const KindTitle = ({ kind, script }: { kind: Kind; script: Script }) =>
+  kind === 'plain' ? null : (
+    <h3>
+      {KINDS[kind].name}
+      <small>{KINDS[kind][script]}</small>
+    </h3>
+  )
 const lesson = (unit: Unit, stage: Stage): Plan => {
   const s = getState()
   return { title: `${unit.name}${STAGES[stage]}`, unit, stage, list: buildLesson(unit, stage, s.words, Math.random, s.cards, canHear) }
@@ -42,7 +54,11 @@ export function Learn({ start, picked, setPicked }: { start: Start; picked: stri
           <span className="kana">{unit.name}</span>
           <small>{SCRIPT[unit.script]}</small>
         </h1>
-        <p className="hero-kana kana">{unit.kana.map((k) => k.ch).join(' ')}</p>
+        <p className="hero-kana kana">
+          {rowsOf(unit).map((row) => (
+            <span key={row[0]!.ch}>{row.map((k) => k.ch).join(' ')}</span>
+          ))}
+        </p>
         <ol className="stages">
           {STAGES.map((name, i) => (
             <li key={name}>
@@ -61,30 +77,35 @@ export function Learn({ start, picked, setPicked }: { start: Start; picked: stri
       {(['h', 'k'] as Script[]).map((script) => (
         <section className="shelf" key={script}>
           <h2>{SCRIPT[script]}</h2>
-          <ul>
-            {UNITS.filter((u) => u.script === script).map((u) => {
-              const open = isOpen(s, u)
-              return (
-                <li key={u.id}>
-                  <button
-                    aria-label={`${u.name}，${open ? `完成 ${stagesDone(s, u)} 個階段` : '還沒開放'}`}
-                    aria-pressed={u === unit}
-                    disabled={!open}
-                    data-unit={u.id}
-                    onClick={() => {
-                      setPicked(u.id)
-                      top.current?.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
-                  >
-                    <Fox color={u.color} on={u.on} stage={stagesDone(s, u)} crest={u.kana[0]!.ch} bare={!open} />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          {(['plain', 'voiced', 'blend'] as Kind[]).map((kind) => (
+            <div key={kind}>
+              <KindTitle kind={kind} script={script} />
+              <ul>
+                {UNITS.filter((u) => u.script === script && u.kind === kind).map((u) => {
+                  const open = isOpen(s, u)
+                  return (
+                    <li key={u.id}>
+                      <button
+                        aria-label={`${u.name}，${open ? `完成 ${stagesDone(s, u)} 個階段` : '還沒開放'}`}
+                        aria-pressed={u === unit}
+                        disabled={!open}
+                        data-unit={u.id}
+                        onClick={() => {
+                          setPicked(u.id)
+                          top.current?.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                      >
+                        <Fox color={u.color} on={u.on} stage={stagesDone(s, u)} crest={u.kana[0]!.ch} bare={!open} />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
         </section>
       ))}
-      <p className="legend">認識、手寫、活用每完成一個，小狐狸就多長一條尾巴。三個都完成，尾巴尖會變成金色。</p>
+      <p className="legend">認識、手寫、活用每完成一個，小狐狸就多長一條尾巴。三個都完成，尾巴尖會變成金色。平假名的清音學完後，濁音和片假名會一起開放，先學哪個都可以。</p>
       {settings && <Settings onClose={() => setSettings(false)} />}
     </div>
   )
@@ -107,6 +128,9 @@ function Install({ onHide }: { onHide: () => void }) {
 
 const SKILL_NAME: Record<Skill, string> = { read: '讀', listen: '聽', write: '寫' }
 const count = (m: Record<Skill, boolean> | null) => (m ? 1 + Number(m.read) + Number(m.listen) + Number(m.write) : 0)
+
+/** The letters of a unit as chart rows: きゃ and ぎゃ are one lesson but two rows. */
+const rowsOf = (u: Unit): Kana[][] => (u.kind === 'blend' ? Array.from({ length: u.kana.length / 3 }, (_, i) => u.kana.slice(i * 3, i * 3 + 3)) : [u.kana])
 
 export function Chart({ start }: { start: Start }) {
   const s = useStore()
@@ -131,42 +155,48 @@ export function Chart({ start }: { start: Start }) {
       <p className="legend">
         學過 {met} 個，記牢 {solid} 個，共 {all.length} 個。三個點是讀、聽、寫，隔了幾天還答得出來就會點亮。
       </p>
-      <div className="grid50">
-        {units.map((u) => (
-          <div className="grid-row" key={u.id}>
-            {u.kana.map((k, i) => {
-              const m = mastery(s.cards, k.ch)
-              // や ゆ よ and わ を ん keep their places under あ, う, お.
-              const col = u.kana.length === 3 ? [1, 3, 5][i] : i + 1
-              return (
-                <button key={k.ch} data-level={count(m)} style={{ gridColumn: col }} onClick={() => (setOpen(k.ch), void say(k.ch))} aria-label={`${k.ch}，${k.id}，${m ? (['read', 'listen', 'write'] as Skill[]).filter((x) => m[x]).map((x) => SKILL_NAME[x]).join('') || '學過' : '還沒學'}`}>
-                  <span className="kana">{k.ch}</span>
-                  <small>{k.id}</small>
-                  <span className="pips" aria-hidden="true">
-                    {(['read', 'listen', 'write'] as Skill[]).map((x) => (
-                      <i key={x} className={m?.[x] ? 'on' : ''} />
-                    ))}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        ))}
-      </div>
+      {(['plain', 'voiced', 'blend'] as Kind[]).map((kind) => (
+        <section className="grid50" key={kind}>
+          <KindTitle kind={kind} script={script} />
+          {units
+            .filter((u) => u.kind === kind)
+            .flatMap(rowsOf)
+            .map((row) => (
+              <div className={`grid-row ${kind === 'blend' ? 'grid-three' : ''}`} key={row[0]!.ch}>
+                {row.map((k, i) => {
+                  const m = mastery(s.cards, k.ch)
+                  // や ゆ よ and わ を ん keep their places under あ, う, お.
+                  const col = kind === 'plain' && row.length === 3 ? [1, 3, 5][i] : i + 1
+                  return (
+                    <button key={k.ch} data-level={count(m)} style={{ gridColumn: col }} onClick={() => (setOpen(k.ch), void say(k.ch))} aria-label={`${k.ch}，${k.romaji}，${m ? (['read', 'listen', 'write'] as Skill[]).filter((x) => m[x]).map((x) => SKILL_NAME[x]).join('') || '學過' : '還沒學'}`}>
+                      <span className="kana">{k.ch}</span>
+                      <small>{k.romaji}</small>
+                      <span className="pips" aria-hidden="true">
+                        {(['read', 'listen', 'write'] as Skill[]).map((x) => (
+                          <i key={x} className={m?.[x] ? 'on' : ''} />
+                        ))}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+        </section>
+      ))}
       {open && <Detail ch={open} onClose={() => setOpen(null)} start={start} />}
     </div>
   )
 }
 
 function Detail({ ch, onClose, start }: { ch: string; onClose: () => void; start: Start }) {
-  const k = UNITS.flatMap((u) => u.kana).find((x) => x.ch === ch)!
+  const k = kanaOf(ch)
   const m = mastery(useStore().cards, ch)
   const [run, setRun] = useState(0)
-  const words = [...WORDS.values()].filter((w) => w.kana.includes(ch)).slice(0, 3)
+  const words = [...WORDS.values()].filter((w) => kanaIn(w.kana).includes(ch)).slice(0, 3)
   return (
-    <Sheet title={`${ch}　${k.id}`} onClose={onClose}>
+    <Sheet title={`${ch}　${k.romaji}`} onClose={onClose}>
       <button className="card card-big" aria-label="重看筆順" onClick={() => (setRun(run + 1), void say(ch))}>
-        <StrokeAnim ch={ch} origin={k.origin} run={run} />
+        {ch.length > 1 ? <Blend ch={ch} run={run} /> : <StrokeAnim ch={ch} origin={k.origin} run={run} />}
       </button>
       <p>{k.tip}</p>
       {k.sound && <p className="soft">發音：{k.sound}</p>}
@@ -200,11 +230,23 @@ function Detail({ ch, onClose, start }: { ch: string; onClose: () => void; start
 
 const LOOK: Record<string, { field: string; on: string; blurb: string }> = {
   gojuon: { field: '#f7c325', on: '#2a1f00', blurb: '十行假名一次唱完，當作每天的暖身。' },
+  dakuon: { field: '#22b3c4', on: '#00222a', blurb: '先唱清音，再加上點點和圈圈。' },
+  yoon: { field: '#6a56b8', on: '#ffffff', blurb: '兩個字黏成一拍，邊唱邊抓節奏。' },
   chocho: { field: '#9cc53b', on: '#162000', blurb: '全是平假名，還會遇到唸成 e 的「へ」。' },
   sakura: { field: '#f59bb0', on: '#33000f', blurb: '慢慢唱，適合練長音。' },
 }
 
 function Scene({ id }: { id: string }) {
+  if (id === 'dakuon')
+    return (
+      <div className="scene" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <svg key={i} viewBox="0 0 20 20" className="petal" style={{ left: `${58 + ((i * 17) % 40)}%`, animationDelay: `${-i * 1.6}s`, animationDuration: `${9 + (i % 3)}s` }}>
+            {i % 3 === 2 ? <circle cx="10" cy="10" r="6" className="scene-mark" /> : <path d="M4 7l5 6M11 4l5 6" className="scene-mark" />}
+          </svg>
+        ))}
+      </div>
+    )
   if (id === 'sakura')
     return (
       <div className="scene" aria-hidden="true">
@@ -247,6 +289,23 @@ export function Songs({ onPlay }: { onPlay: (id: string) => void }) {
                 <span className="cover-foxes" aria-hidden="true">
                   {(['a', 'i', 'u', 'e', 'o'] as Mouth[]).map((m) => (
                     <Fox key={m} mouth={m} face />
+                  ))}
+                </span>
+              )}
+              {id === 'dakuon' && (
+                <span className="cover-foxes cover-kana kana" aria-hidden="true">
+                  {[...'がざだばぱ'].map((c) => (
+                    <span key={c}>{c}</span>
+                  ))}
+                </span>
+              )}
+              {id === 'yoon' && (
+                <span className="cover-foxes cover-pairs" aria-hidden="true">
+                  {(['a', 'u', 'o'] as Mouth[]).map((m) => (
+                    <span key={m}>
+                      <Fox mouth="i" face />
+                      <Fox mouth={m} face />
+                    </span>
                   ))}
                 </span>
               )}

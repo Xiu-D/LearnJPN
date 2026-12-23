@@ -23,7 +23,7 @@ describe('assets', () => {
   })
   it('has every kana, origin and Japanese word in the handwriting font', () => {
     const has = new Set(text('src/fonts/klee-one.txt'))
-    const used = [...[...KANA.values()].map((k) => k.ch + k.origin), ...[...WORDS.values()].map((w) => w.kana + w.jp), ...Object.values(SONGS).map((s) => s.title + s.lines.flatMap((l) => l.notes.map((n) => n.x)).join(''))].join('')
+    const used = [...[...KANA.values()].map((k) => k.ch + (k.origin ?? '')), ...[...WORDS.values()].map((w) => w.kana + w.jp), ...Object.values(SONGS).map((s) => s.title + s.lines.flatMap((l) => l.notes.map((n) => n.x)).join(''))].join('')
     expect(japanese(used).filter((c) => !has.has(c))).toEqual([])
   })
   it('keeps text readable on every row colour', () => {

@@ -51,7 +51,7 @@ def points(d):
 def main(folder):
     kana = json.loads((ROOT / "content/kana.json").read_text("utf8"))["kana"].values()
     out = {}
-    for ch in [k[s] for s in ("h", "k") for k in kana] + ["ー"]:
+    for ch in dict.fromkeys("".join(k[s] for s in ("h", "k") for k in kana) + "ー"):
         svg = (Path(folder) / f"{ord(ch):05x}.svg").read_text("utf8")
         paths = re.findall(r'<path id="[^"]*-s\d+"[^>]*\sd="([^"]+)"', svg)
         out[ch] = [{"d": d, "p": [round(float(v), 1) for v in points(d).ravel()]} for d in paths]

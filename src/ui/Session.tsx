@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { UNITS, STAGES, WORDS, kanaOf, type Stage, type Unit } from '../data/course'
+import { KANA, UNITS, STAGES, WORDS, type Stage, type Unit } from '../data/course'
 import { cue, stopAll } from '../lib/audio'
 import { again, cardFor, colorsOf, type Exercise } from '../lib/lesson'
 import { answered, answeredKana, finish, getState, sawWord, stagesDone } from '../lib/store'
 import { Icon } from './bits'
 import { Fox } from './Fox'
-import { Choice, Karuta, Meet, Order, SongIntro, Speak, WordCard, Write } from './exercises'
+import { Choice, Karuta, Meet, Order, Rule, SongIntro, Speak, WordCard, Write } from './exercises'
 
 export interface Plan {
   title: string
@@ -84,6 +84,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
       <div className="exercise" key={at} data-ex={JSON.stringify(ex)}>
         {ex.t === 'song' && <SongIntro ex={ex} unit={unit} {...props} />}
         {ex.t === 'meet' && <Meet ex={ex} {...props} />}
+        {ex.t === 'rule' && <Rule ex={ex} {...props} />}
         {ex.t === 'word' && <WordCard ex={ex} {...props} />}
         {ex.t === 'choice' && <Choice ex={ex} {...props} />}
         {ex.t === 'karuta' && <Karuta ex={ex} {...props} onCall={(ch, ok) => (answeredKana(ch, 'listen', ok), ok || note(ch))} />}
@@ -144,7 +145,7 @@ function Finish({ plan, missed, before, onClose }: { plan: Plan; missed: string[
               {review.map((m) => (
                 <li key={m}>
                   {m}
-                  {m.length === 1 && <small>{kanaOf(m).id}</small>}
+                  {KANA.has(m) && <small>{KANA.get(m)!.romaji}</small>}
                 </li>
               ))}
             </ul>
