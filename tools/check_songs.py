@@ -15,7 +15,8 @@ def check(sid):
     f0, t = pw.harvest(x, SR, f0_floor=150, f0_ceil=900)
     rows = []
     for n in (n for l in song["lines"] for n in l["notes"]):
-        mid = f0[(t > n["s"] + 0.08) & (t < min(n["e"] - 0.08, n["s"] + 0.35))]
+        # Short notes end early, for the next consonant; glides such as わ settle late.
+        mid = f0[(t > n["s"] + 0.08) & (t < min(n["e"] - 0.13, n["s"] + 0.55))]
         mid = mid[mid > 0]
         cents = 1200 * np.log2(np.median(mid) / (440 * 2 ** ((n["m"] - 69) / 12))) if len(mid) else float("nan")
         seg = lambda a, b: np.sqrt(np.mean(x[int(max(a, 0) * SR):int(b * SR)] ** 2) + 1e-12)

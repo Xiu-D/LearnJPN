@@ -64,9 +64,56 @@ def level(x, rms=0.13, peak=0.92):
     return x * min(1, peak / np.abs(x).max())
 
 
+# The voice starts だ like た and ば like ぱ. People let the throat hum before だ and ば, and puff some air after た and ぱ.
+HUMMED = set("ガギグゲゴザジズゼゾダヂヅデドバビブベボ")
+PUFFED = set("タテトパピプペポ")
+HUM, PUFF = 0.075, 0.03
+HUM_SUNG = 0.04  # shorter in a song, where the note before runs into it
+
+
+def hum(f, seconds, rms):
+    """The voice heard through closed lips or tongue: the lowest few harmonics only."""
+    t = np.arange(int(seconds * SR)) / SR
+    phase = 2 * np.pi * np.cumsum(np.linspace(0.92, 1, len(t)) * f) / SR
+    y = sum(a * np.sin(k * phase) for k, a in ((1, 1), (2, 0.5), (3, 0.25), (4, 0.1)))
+    y *= np.clip(t / 0.02, 0, 1) * np.clip((seconds - t) / 0.008, 0, 1)
+    return y * rms / np.sqrt(np.mean(y**2))
+
+
+def puff(envelope, sharp, seconds, rms):
+    """Breath shaped by the mouth of the vowel that follows, bright after a t and dull after a p."""
+    n = max(4, int(seconds / HOP) + 1)
+    S = np.tile(envelope, (n, 1))
+    S[:, int(2800 / (SR / 2) * S.shape[1]):] *= 16 if sharp else 0.06
+    y = pw.synthesize(np.zeros(n), np.ascontiguousarray(S), np.ones_like(S), SR, HOP * 1000)[: int(seconds * SR)]
+    t = np.arange(len(y)) / SR
+    y *= np.clip(t / 0.001, 0, 1) * np.clip((seconds - t) / 0.006, 0, 1)
+    return y * rms / np.sqrt(np.mean(y**2) + 1e-12)
+
+
+def add_start(x, first):
+    """Puts the missing hum or puff in front of a word that begins with this kana."""
+    if first not in HUMMED | PUFFED:
+        return x
+    x = np.ascontiguousarray(x, dtype=float)
+    f0, t = pw.harvest(x, SR, f0_floor=120, f0_ceil=500, frame_period=HOP * 1000)
+    begin = int(np.argmax(np.abs(x) > 0.05 * np.abs(x).max()))
+    i = next(i for i in range(int(begin / SR / HOP), len(f0)) if f0[i] > 0)
+    vowel = np.sqrt(np.mean(x[int(i * HOP * SR) + int(0.02 * SR) :][: int(0.05 * SR)] ** 2))
+    if first in HUMMED:
+        y = hum(np.median(f0[i : i + 6][f0[i : i + 6] > 0]), HUM, vowel * 0.28)
+    else:
+        y = puff(pw.cheaptrick(x, f0, t, SR)[i + 3], first in "タテト", PUFF, vowel * 0.35)
+    pad = max(0, len(y) - begin)
+    x = np.concatenate([np.zeros(pad), x])
+    end = begin + pad
+    x[end - len(y) : end] += y
+    return x
+
+
 def speak(text, speed, half_tone=-2):
     x, _ = pyopenjtalk.tts(text, speed=speed, half_tone=half_tone)
-    return level(trim(x / 32768))
+    return level(trim(add_start(x / 32768, to_katakana(pyopenjtalk.g2p(text, kana=True))[0])))
 
 
 # ---------------------------------------------------------------- speech clips
@@ -127,6 +174,12 @@ def analyse(mora):
     return _cache[mora]
 
 
+def lead(mora):
+    """Seconds a mora starts before its vowel, which is what falls on the beat."""
+    _, _, _, start, v0, _, _ = analyse(mora)
+    return (v0 - start) * HOP + (HUM_SUNG if mora[0] in HUMMED else PUFF if mora[0] in PUFFED else 0)
+
+
 def sing(mora, pitches, gap):
     """pitches = [(hz, seconds)] sung on one vowel. Returns (samples, seconds before the vowel)."""
     sp, ap, db, start, v0, v1, voiced = analyse(mora)
@@ -164,13 +217,16 @@ def sing(mora, pitches, gap):
     target = np.convolve(np.pad(target, 4, "edge"), k / k.sum(), "valid")
     target -= 0.6 / 12 * np.exp(-t / 0.035)
     target += 0.22 / 12 * np.sin(2 * np.pi * 5.4 * t) * np.clip((t - 0.3) / 0.3, 0, 1)
-    lead = voiced[pre] & (db[pre] > level_db - 26)
-    f0 = np.concatenate([np.where(lead, 2 ** target[0], 0), 2**target])
+    early = voiced[pre] & (db[pre] > level_db - 26)
+    f0 = np.concatenate([np.where(early, 2 ** target[0], 0), 2**target])
     y = pw.synthesize(f0, np.ascontiguousarray(S), np.ascontiguousarray(A), SR, HOP * 1000)
     # A high note can miss a vowel's lowest formant (ん above all), so even out what is actually heard.
     a = int((len(pre) + head) * HOP * SR)
     y *= (0.05 / (np.sqrt(np.mean(y[a : a + int((n - head - tail) * HOP * SR)] ** 2)) + 1e-9)) ** 0.85
-    return y, len(pre) * HOP
+    if mora[0] in HUMMED | PUFFED:
+        extra = hum(pitches[0][0], HUM_SUNG, 0.05 * 0.28) if mora[0] in HUMMED else puff(sp[v0 + 3], mora[0] in "タテト", PUFF, 0.05 * 0.35)
+        y = np.concatenate([extra, y])
+    return y, lead(mora)
 
 
 # ---------------------------------------------------------------- instruments
@@ -327,8 +383,8 @@ def build_song(item):
         dur = sum(d for _, d in n["pitches"])
         after = notes[a + 1] if a + 1 < len(notes) else None
         rest = after is None or after["at"] - n["at"] - dur > 0.05
-        lead = 0 if rest else (analyse(after["sound"])[4] - analyse(after["sound"])[3]) * HOP
-        y, pre = sing(n["sound"], [(hz(m), d) for m, d in n["pitches"]], 0.04 if rest else min(lead + 0.01, dur * 0.45))
+        before = 0 if rest else lead(after["sound"])
+        y, pre = sing(n["sound"], [(hz(m), d) for m, d in n["pitches"]], 0.04 if rest else min(before + 0.01, dur * 0.45))
         mix(voice, y, n["at"] - pre, 1)
         at = n["at"]
         for m, d in n["pitches"]:

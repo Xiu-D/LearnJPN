@@ -28,13 +28,15 @@ async function run() {
   await show()
   // The built-in voice stands in for a learner. Few words: a simulator asks Apple's servers, which soon refuse more.
   const heard: Record<string, string[]> = {}
-  for (const k of ['さくら', 'ひこうき', 'コーヒー', 'トマト', 'うし', 'びょういん', 'びよういん', 'ギター'])
-    for (const pad of [0, 0.5]) {
+  // Without hints the last five also show whether the clips themselves are clear: でんき must not sound like てんき.
+  const open = ['でんき', 'ギター', 'バス', 'ぶた', 'ダンス']
+  for (const k of ['さくら', 'ひこうき', 'びょういん', 'びよういん', ...open])
+    for (const pad of open.includes(k) ? [0, 0.5] : [0]) {
       const w = WORDS.get(k)!
       const b = await load(clipOf(k))
       const samples = new Float32Array(b.length + 2 * pad * b.sampleRate)
       samples.set(b.getChannelData(0), pad * b.sampleRate)
-      const g = await within(guesses(UNITS.find((u) => u.words.includes(w))!.words, samples, b.sampleRate), 20)
+      const g = await within(guesses(open.includes(k) ? [] : UNITS.find((u) => u.words.includes(w))!.words, samples, b.sampleRate), 20)
       ;(heard[k] ??= []).push(typeof g === 'string' ? g : `${match(w, g).grade}: ${g.slice(0, 3).map((h) => `${h.text}(${h.reading})`)}`)
       report.heard = heard
       await show()
