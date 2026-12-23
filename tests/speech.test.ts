@@ -25,6 +25,7 @@ describe('speech', () => {
   it('says what it heard instead', () => {
     expect(match(word('くつ'), heard(['口', 'くち'], ['靴', 'くつ']))).toEqual({ grade: 'close' })
     expect(match(word('くつ'), heard(['口', 'くち']))).toEqual({ grade: 'other', text: '口' })
+    expect(match(word('くち'), heard(['癖', 'くせ'], ['靴', 'くつ'], ['口', 'くち']))).toEqual({ grade: 'other', text: '癖' })
     expect(match(word('くつ'), [])).toEqual({ grade: 'none' })
   })
   it('writes a WAV file iOS can read', () => {

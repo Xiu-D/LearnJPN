@@ -27,9 +27,12 @@ build
 xcrun simctl privacy "$phone" grant microphone $id
 sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/TCC/TCC.db" \
   "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags) VALUES ('kTCCServiceSpeechRecognition', '$id', 0, 2, 2, 1, 0)" || echo "could not allow speech recognition"
-xcrun simctl launch "$phone" $id
-sleep 12
-xcrun simctl io "$phone" screenshot "$out/app.png"
+xcrun simctl launch --stdout="$out/app.log" --stderr="$out/app.log" "$phone" $id
+for t in 10 25 45; do
+  sleep 15
+  xcrun simctl io "$phone" screenshot "$out/app-$t.png"
+done
+grep -vi "^$" "$out/app.log" | cut -c1-400 | tail -60 || true
 
 VITE_SELFTEST=1 build
 xcrun simctl launch "$phone" $id

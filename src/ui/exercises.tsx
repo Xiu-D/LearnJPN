@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { UNITS, WORDS, kanaOf, type Unit } from '../data/course'
+import { UNITS, WORDS, kanaOf, type Unit, type Word } from '../data/course'
 import { clipOf, cue, load, playBuffer, say, stopAll } from '../lib/audio'
 import type { Exercise } from '../lib/lesson'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
@@ -301,7 +301,9 @@ const GRADES: Record<Exclude<Grade['grade'], 'other'>, string> = {
   close: '聽得出來，再清楚一點更好。',
   none: '沒聽出來。靠近手機，慢慢說一次。',
 }
-const moodOf = (g: Grade | null) => (g?.grade === 'clear' ? 'happy' : g?.grade === 'other' ? 'fall' : 'still')
+/** iOS often mishears two-mora words, even said well, so a miss there is no proof of a mistake. */
+const isShort = (w: Word) => w.kana.length < 3
+const moodOf = (g: Grade | null, w: Word) => (g?.grade === 'clear' ? 'happy' : g?.grade === 'other' && !isShort(w) ? 'fall' : 'still')
 
 /**
  * Say a word: after a model, or from a picture alone. The iPhone app tells which word it heard; elsewhere the ear judges.
@@ -411,7 +413,7 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
         )}
         <Wave bars={mine?.bars ?? []} label="你的" onPlay={mine ? () => playMine() : undefined} />
         <div className={`heard ${passed ? 'heard-ok' : ''}`}>
-          {judged && <Fox face mood={moodOf(grade)} />}
+          {judged && <Fox face mood={moodOf(grade, w)} />}
           <p className="note" aria-live="polite">
             {problem ||
               (phase === 'recording'
@@ -420,7 +422,7 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
                   ? '小狐狸在聽…'
                   : grade
                     ? grade.grade === 'other'
-                      ? `聽成「${grade.text}」了。${open ? '聽聽示範，再試一次。' : '再想一下，或看答案。'}`
+                      ? `聽成「${grade.text}」了。${isShort(w) ? '短的字手機容易聽錯，' : ''}${open ? '跟示範比比看，再試一次。' : '再想一下，或看答案。'}`
                       : GRADES[grade.grade]
                     : mine
                       ? '輪流聽聽看：拍數和長短像不像？'

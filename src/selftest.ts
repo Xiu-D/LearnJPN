@@ -22,28 +22,19 @@ async function run() {
   await show()
   report.allowed = await within(askToHear(), 10)
   await show()
-  // The built-in voice stands in for a learner who says every word well.
-  for (const [name, pad, hinted] of [['plain', 0, true], ['padded', 0.5, true], ['padded, no hints', 0.5, false]] as const) {
-    const grades: Record<string, number> = {}
-    const missed: string[] = []
-    const mixedUp: string[] = []
-    const began = performance.now()
-    for (const w of WORDS.values()) {
-      if (w.kana.length < 2) continue
-      const b = await load(clipOf(w.kana))
+  // The built-in voice stands in for a learner. Few words: a simulator asks Apple's servers, which soon refuse more.
+  const heard: Record<string, string[]> = {}
+  for (const k of ['さくら', 'ひこうき', 'コーヒー', 'トマト', 'たいよう', 'つき', 'スキー', 'うし'])
+    for (const pad of [0, 0.5]) {
+      const w = WORDS.get(k)!
+      const b = await load(clipOf(k))
       const samples = new Float32Array(b.length + 2 * pad * b.sampleRate)
       samples.set(b.getChannelData(0), pad * b.sampleRate)
-      const hints = hinted ? UNITS.find((u) => u.words.includes(w))!.words : []
-      const heard = await within(guesses(hints, samples, b.sampleRate), 20)
-      const grade = typeof heard === 'string' ? heard : match(w, heard).grade
-      grades[grade] = (grades[grade] ?? 0) + 1
-      if (typeof heard === 'string') continue
-      if (grade !== 'clear') missed.push(`${w.kana}: ${heard.slice(0, 4).map((h) => `${h.text}(${h.reading})`)}`)
-      for (const o of WORDS.values()) if (o !== w && ['clear', 'close'].includes(match(o, heard).grade)) mixedUp.push(`${w.kana} as ${o.kana}`)
+      const g = await within(guesses(UNITS.find((u) => u.words.includes(w))!.words, samples, b.sampleRate), 20)
+      ;(heard[k] ??= []).push(typeof g === 'string' ? g : `${match(w, g).grade}: ${g.slice(0, 3).map((h) => `${h.text}(${h.reading})`)}`)
+      report.heard = heard
+      await show()
     }
-    report[name] = { grades, missed, mixedUp, msEach: Math.round((performance.now() - began) / WORDS.size) }
-    await show()
-  }
   report.microphone = await within(record(1).then((r) => r.result).then((b) => `${b.duration.toFixed(1)} s`), 10)
   report.done = true
   await show()

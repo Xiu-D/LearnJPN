@@ -46,7 +46,8 @@ export function sounds(s: string): string {
 export function match(word: Word, heard: Heard[]): Grade {
   const want = sounds(word.kana)
   const right = (h: Heard) => [h.text, h.reading].some((x) => sounds(x) === want || sounds(x) === want + want) || sounds(h.text) === sounds(word.jp)
-  const at = heard.findIndex(right)
+  // Further guesses are often other words of the row.
+  const at = heard.slice(0, 2).findIndex(right)
   if (at >= 0) return { grade: at ? 'close' : 'clear' }
   return heard[0] ? { grade: 'other', text: heard[0].text } : { grade: 'none' }
 }
