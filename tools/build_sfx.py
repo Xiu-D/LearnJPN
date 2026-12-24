@@ -6,12 +6,13 @@ Everything is made from sine waves, plucked strings and shaped noise, so nothing
 src/lib/audio.ts plays the files; tools/check_audio.py measures them against the speech clips.
 """
 import subprocess
-from pathlib import Path
 
 import numpy as np
 from scipy.signal import butter, fftconvolve, lfilter, sosfilt
 
-OUT = Path(__file__).resolve().parent.parent / "public/audio/sfx"
+from check_audio import AUDIO, loudness
+
+OUT = AUDIO / "sfx"
 SR = 44100
 rng = np.random.default_rng(3)
 
@@ -156,21 +157,12 @@ def done():
 
 # ---------------------------------------------------------------- files
 
-def loudness(x):
-    """Loudest 60 ms as the ear hears it, in dB: low and very high tones count less (A-weighting)."""
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    weight = 1.2589 * 12194**2 * f**4 / ((f**2 + 20.6**2) * np.sqrt((f**2 + 107.7**2) * (f**2 + 737.9**2)) * (f**2 + 12194**2))
-    y = np.fft.irfft(np.fft.rfft(x) * weight, len(x)) ** 2
-    n = min(len(y), int(0.06 * SR))
-    return 10 * np.log10(np.convolve(y, np.ones(n) / n, "valid").max() + 1e-12)
-
-
 def save(name, x, level):
     """Speech clips reach about -17 dB on the same scale."""
     x = sosfilt(butter(2, 110, "high", fs=SR, output="sos"), x)
     fade = int(0.03 * SR)
     x[-fade:] *= np.linspace(1, 0, fade)
-    x = x * 10 ** ((level - loudness(x)) / 20)
+    x = x * 10 ** ((level - loudness(x, SR)) / 20)
     # Round off the few peaks above the knee instead of making the whole sound quieter.
     knee = 0.6
     over = np.abs(x) > knee
@@ -178,7 +170,7 @@ def save(name, x, level):
     OUT.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", "96k", "-map_metadata", "-1", str(OUT / f"{name}.mp3")],
                    input=(x * 32767).astype("<i2").tobytes(), check=True)
-    print(f"{name:9s} {len(x) / SR:.2f} s  {loudness(x):6.1f} dB  peak {np.abs(x).max():.2f}")
+    print(f"{name:9s} {len(x) / SR:.2f} s  {loudness(x, SR):6.1f} dB  peak {np.abs(x).max():.2f}")
 
 
 if __name__ == "__main__":
