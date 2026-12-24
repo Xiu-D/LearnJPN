@@ -41,9 +41,9 @@ def clip_id(word):
 def all_words():
     """[(kana, usual spelling)] of the course, and of the real songs once content/tracks.json exists."""
     rows = [w for script in content("words.json").values() for row in script.values() for w in row]
-    tracks = content("tracks.json")
-    rows += [w for t in (tracks.values() if isinstance(tracks, dict) else tracks) if isinstance(t, dict) for w in t.get("words", [])]
-    return list(dict.fromkeys((w[0], w[1]) for w in rows))
+    rows += [w for track in content("tracks.json").get("tracks", []) for w in track["words"]]
+    # A word of a song that the course has too keeps the clip of the course.
+    return list({w[0]: (w[0], w[1]) for w in reversed(rows)}.values())[::-1]
 
 
 def decode(path, rate=SR):

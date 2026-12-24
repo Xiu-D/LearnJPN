@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { STAGES, UNITS, WORDS, kanaIn, kanaOf, unitOf, type Kana, type Kind, type Script, type Stage, type Unit } from '../data/course'
-import { SONGS, phoneVoice, say, unlock } from '../lib/audio'
+import { cue, SONGS, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
@@ -488,18 +488,25 @@ function Settings({ onClose }: { onClose: () => void }) {
       <fieldset className="group">
         <legend>發音</legend>
         <label>
-          <input type="radio" name="voice" checked={s.voice === 'phone'} onChange={() => (setState({ voice: 'phone' }), void say('さくら', 'phone'))} />
-          <span>
-            手機的日文語音
-            <small>{voice ? voice.name : '這台裝置沒有日文語音，會改用內建發音。'}</small>
-          </span>
-        </label>
-        <label>
           <input type="radio" name="voice" checked={s.voice === 'app'} onChange={() => (setState({ voice: 'app' }), void say('さくら', 'app'))} />
           <span>
             App 內建發音
-            <small>聲音比較機械，但每次都一樣。</small>
+            <small>聲音自然，離線也能聽。</small>
           </span>
+        </label>
+        <label>
+          <input type="radio" name="voice" checked={s.voice === 'phone'} onChange={() => (setState({ voice: 'phone' }), void say('さくら', 'phone'))} />
+          <span>
+            手機的日文語音
+            <small>{voice ? `${voice.name}，聽起來比較機械。` : '這台裝置沒有日文語音，會改用內建發音。'}</small>
+          </span>
+        </label>
+        <label>
+          <span>
+            音效與震動
+            <small>答題時的鈴聲。iPhone App 還會輕輕震一下。</small>
+          </span>
+          <input type="checkbox" role="switch" checked={s.effects} onChange={(e) => (setState({ effects: e.target.checked }), cue('right', 1))} />
         </label>
       </fieldset>
       <fieldset className="group">
@@ -545,7 +552,10 @@ function Settings({ onClose }: { onClose: () => void }) {
         <p>
           筆順：<a href="https://kanjivg.tagaini.net">KanjiVG</a>，Ulrich Apel，CC BY-SA 3.0，轉成取樣點使用。
         </p>
-        <p>內建發音與歌聲：HTS Voice “Mei”，名古屋工業大學 MMDAgent Project Team，CC BY 3.0，用 Open JTalk 與 WORLD 合成。</p>
+        <p>
+          內建發音：<a href="https://voicevox.hiroshiba.jp">VOICEVOX:WhiteCUL</a>
+        </p>
+        <p>歌聲：HTS Voice “Mei”，名古屋工業大學 MMDAgent Project Team，CC BY 3.0，用 Open JTalk 與 WORLD 合成。</p>
         <p>字型：jf 粉圓系列 Huninn、Klee One，SIL Open Font License 1.1。</p>
       </section>
     </Sheet>

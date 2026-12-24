@@ -187,7 +187,7 @@ export async function say(text: string, source = getState().voice): Promise<void
   const mine = turn
   // The caller may ask for its effect only after this.
   await null
-  const free = await hit
+  let free = await hit
   if (mine !== turn) return
   const voice = source === 'phone' ? phoneVoice() : null
   if (voice) {
@@ -203,6 +203,8 @@ export async function say(text: string, source = getState().voice): Promise<void
   try {
     const b = await load(clipOf(text))
     const c = await awake()
+    // The answer may have come while the clip was loading.
+    free = await hit
     if (!c || mine !== turn) return
     // Never later than the longest effect: a new context starts its clock again.
     const at = Math.max(c.currentTime, Math.min(free, c.currentTime + HOLD.done))
@@ -260,7 +262,7 @@ export function cue(kind: 'right' | 'wrong' | 'tap' | 'done' | 'slap', streak = 
   }
   const name = chime(streak)
   const struck = kind === 'right' ? ring(name) : ring(kind)
-  if (kind === 'slap') void ring(name, 0.07, 0.6).catch(() => {})
+  if (kind === 'slap') void ring(name, 0.07, 0.75).catch(() => {})
   if (kind === 'tap') return void struck.catch(() => {})
   const hold = HOLD[kind === 'right' && ['right-3', 'right-5', 'right-10'].includes(name) ? 'best' : kind]
   hit = Promise.race([struck, wait(500).then(() => 0)]).then(

@@ -206,11 +206,12 @@ const jobs = {
       window.webkit = { messageHandlers: { bridge: {} } }
       const methods = (...m) => m.map((name) => ({ name, rtype: 'promise' }))
       window.Capacitor = {
-        PluginHeaders: [{ name: 'SpeechCheck', methods: methods('ask', 'hear') }, { name: 'Preferences', methods: methods('get', 'set') }],
+        PluginHeaders: [{ name: 'SpeechCheck', methods: methods('ask', 'hear') }, { name: 'Preferences', methods: methods('get', 'set') }, { name: 'Haptics', methods: methods('impact', 'notification') }],
         async nativePromise(plugin, method, o) {
           if (method === 'get') return { value: store(o.key) }
           if (method === 'set') return store(o.key, o.value)
           if (method === 'ask') return { ok: true }
+          if (plugin === 'Haptics') return void (window.felt ??= []).push(o.style ?? o.type)
           window.takes = (window.takes ?? 0) + 1
           window.wavBytes = atob(o.wav).length
           const { word } = JSON.parse(document.querySelector('.exercise').dataset.ex)
@@ -240,8 +241,8 @@ const jobs = {
     const n = await play(page, shot)
     await tried
     console.log(`  native lesson: ${n} steps`)
-    const s = await page.evaluate(() => ({ takes: window.takes, bytes: window.wavBytes, copy: sessionStorage.learnjpn === localStorage.learnjpn }))
-    check(s.takes === 5 && s.bytes > 40000 && s.copy, `native: ${JSON.stringify(s)}`)
+    const s = await page.evaluate(() => ({ takes: window.takes, bytes: window.wavBytes, copy: sessionStorage.learnjpn === localStorage.learnjpn, felt: [...new Set(window.felt)] }))
+    check(s.takes === 5 && s.bytes > 40000 && s.copy && ['LIGHT', 'MEDIUM', 'HEAVY', 'SUCCESS'].every((f) => s.felt.includes(f)), `native: ${JSON.stringify(s)}`)
     await ctx.close()
   },
   async sizes() {

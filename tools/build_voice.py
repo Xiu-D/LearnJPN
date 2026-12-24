@@ -1,0 +1,291 @@
+"""Builds the spoken clips in public/audio/kana and public/audio/words with VOICEVOX, a neural Japanese voice.
+
+    python tools/build_voice.py              what is missing or has changed since the last run
+    python tools/build_voice.py --all        everything (about 20 minutes)
+    python tools/build_voice.py か さくら     just these
+
+Words come from content/words.json and, once it exists, from the `words` of each song in content/tracks.json.
+The engine has to be running. Get and start it in another terminal (2 GB, Linux):
+
+    tools/voicevox.sh ~/voicevox
+
+Then run python tools/check_audio.py, which measures every clip. tools/voice.gen.json records how each clip
+was made: `said` is the reading, with ' after the last high mora. Read the lines this tool prints after building:
+a word the engine misreads from its usual spelling is built from its kana, and its pitch accent wants a look.
+If one is wrong, put the right number in ACCENT and run this again.
+
+The voice is VOICEVOX:WhiteCUL. Its terms allow free and commercial use as long as that credit is shown, which the
+settings page and README.md do. Whoever uses the clips elsewhere has to show it too.
+"""
+import io
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import wave
+from concurrent.futures import ThreadPoolExecutor
+from functools import cache
+
+import numpy as np
+import pyworld as pw
+from scipy.signal import butter, sosfiltfilt
+
+from check_audio import AUDIO, KANA, ROOT, SR, all_words, clip_id, kana_in, loudness
+
+ENGINE = os.environ.get("VOICEVOX", "http://127.0.0.1:50121")
+VOICE = 23  # WhiteCUL, its normal style
+RECORD = ROOT / "tools/voice.gen.json"
+LOUD, PEAK = -17, 0.85
+PITCH = np.log(245)  # the middle of this voice, for a single kana
+STEP = SR // 200
+FRAMES = 93.75  # the engine works in frames, this many a second
+VERSION = 1  # raise it after changing how clips are made, so that all are built again
+
+# Where the pitch falls, when the engine's dictionary is wrong: after this mora, 0 for not at all.
+ACCENT = {"ゆみ": 2, "びよういん": 2}
+
+VOWEL = {c: "アイウエオ"[i % 5] for i, c in enumerate("アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ")}
+VOWEL |= {"ヤ": "ア", "ユ": "ウ", "ヨ": "オ", "ャ": "ア", "ュ": "ウ", "ョ": "オ", "ワ": "ア", "ァ": "ア", "ィ": "イ", "ゥ": "ウ", "ェ": "エ", "ォ": "オ"}
+
+
+def ask(path, body=None, **params):
+    url = f"{ENGINE}/{path}?{urllib.parse.urlencode(params | {'speaker': VOICE})}"
+    data = b"" if body is None else json.dumps(body).encode()
+    with urllib.request.urlopen(urllib.request.Request(url, data, {"Content-Type": "application/json"}, method="POST")) as r:
+        return r.read()
+
+
+def to_katakana(s):
+    return "".join(chr(ord(c) + 96) if "ぁ" <= c <= "ゖ" else c for c in s)
+
+
+def sounds(s):
+    """Spells ヒコウキ and ヒコオキ, or ハナヂ and ハナジ, the same way."""
+    out = ""
+    for c in to_katakana(s).replace("ヲ", "オ").replace("ヂ", "ジ").replace("ヅ", "ズ"):
+        v = VOWEL.get(out[-1:], "")
+        out += v if v and (c == "ー" or v + c in ("オウ", "エイ")) else c
+    return out
+
+
+def same(read, kana):
+    """Whether this reading fits the kana. は and へ may be the particles, said wa and e."""
+    a, b = sounds(read), sounds(kana)
+    return len(a) == len(b) and all(x == y or y + x in ("ハワ", "ヘエ") for x, y in zip(a, b))
+
+
+def reading(query):
+    return "".join(m["text"] for p in query["accent_phrases"] for m in p["moras"])
+
+
+# ---------------------------------------------------------------- what to say
+
+def word_query(kana, jp):
+    """The usual spelling gives the right pitch accent, but only if it is read as intended."""
+    note = ""
+    query = json.loads(ask("audio_query", text=jp))
+    if not same(reading(query), kana):
+        note = f"{jp} is read {reading(query)}"
+        query = json.loads(ask("audio_query", text=kana))
+        if not same(reading(query), kana):
+            query["accent_phrases"] = json.loads(ask("accent_phrases", text=to_katakana(kana).replace("ヲ", "オ") + "'", is_kana="true"))
+            note += ", and its kana too: no accent known"
+    if kana in ACCENT:
+        [phrase] = query["accent_phrases"]
+        phrase["accent"] = ACCENT[kana] or len(phrase["moras"])
+        query["accent_phrases"] = json.loads(ask("mora_data", query["accent_phrases"]))
+        note = ""
+    # Slower than people talk, as a teacher would, and short words slower still.
+    query.update(speedScale={2: 0.72, 3: 0.8}.get(len(kana_in(kana)), 0.86), prePhonemeLength=0.08, postPhonemeLength=0.14)
+    return query, note
+
+
+def pause(seconds):
+    return {"text": "、", "consonant": None, "consonant_length": None, "vowel": "pau", "vowel_length": seconds, "pitch": 0}
+
+
+def long(moras):
+    """Seconds the engine takes for them: it rounds every sound to whole frames."""
+    return sum(round(s * FRAMES) / FRAMES for m in moras for s in (m["consonant_length"] or 0, m["vowel_length"]))
+
+
+def in_sentence(sound, parts=2, held=0.38, pitch=PITCH, touching=False):
+    """これは、か、です with the kana held a little and falling gently. Alone, the engine whispers it or cuts it short.
+
+    `parts` is how many beats share the vowel. `touching` leaves out the first pause.
+    Returns the query and the seconds at which the kana begins and ends."""
+    [phrase] = json.loads(ask("accent_phrases", text=sound + "'", is_kana="true"))
+    [mora] = phrase["moras"]
+    if mora["consonant"]:
+        mora["consonant_length"] = max(mora["consonant_length"], 0.1 if touching else 0.06)
+    # A capital letter means a whispered vowel, as in the す of です.
+    mora.update(vowel=mora["vowel"].replace("I", "i").replace("U", "u"), vowel_length=held / parts)
+    fall = np.linspace(0.04, -0.04, parts) if parts > 1 else [0]
+    kana = [mora | {"pitch": pitch + f} | ({"consonant": None, "consonant_length": None} if i else {}) for i, f in enumerate(fall)]
+    query = json.loads(ask("audio_query", text="これは"))
+    [before] = query["accent_phrases"]
+    lead = before["moras"] if touching else [*before["moras"], pause(0.35)]
+    phrase.update(moras=[*before["moras"], *kana] if touching else kana, pause_mora=pause(0.35))
+    before["pause_mora"] = pause(0.35)
+    after = json.loads(ask("audio_query", text="です"))["accent_phrases"]
+    query.update(accent_phrases=[*([] if touching else [before]), phrase, *after], speedScale=1, prePhonemeLength=0.1, postPhonemeLength=0.1)
+    start = round(0.1 * FRAMES) / FRAMES + long(lead)
+    return query, start, start + long(kana)
+
+
+# ---------------------------------------------------------------- how it sounds
+
+def synthesize(query):
+    with wave.open(io.BytesIO(ask("synthesis", query | {"outputSamplingRate": SR, "outputStereo": False}, enable_interrogative_upspeak="false"))) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+
+
+def steps(x):
+    """Loudness in steps of 5 ms."""
+    return np.sqrt(np.mean(x[: len(x) // STEP * STEP].reshape(-1, STEP) ** 2, axis=1))
+
+
+@cache
+def hum():
+    """The throat humming behind closed lips, taken from the b of これは べ said without a pause."""
+    query, start, _ = in_sentence("ベ", touching=True)
+    x = synthesize(query)[int((start + 0.012) * SR) :]
+    bright = steps(sosfiltfilt(butter(4, 1500, "high", fs=SR, output="sos"), x[: SR // 5]))
+    opens = int(np.argmax(bright > bright.max() * 0.25)) * STEP
+    return sosfiltfilt(butter(4, 900, "low", fs=SR, output="sos"), x[: opens - SR // 250])[-int(0.055 * SR) :]
+
+
+def vowel(x):
+    """Loudness in dB, and where the held part of a kana begins and ends in it."""
+    env = np.convolve(steps(x), np.ones(3) / 3, "same")
+    db = 20 * np.log10(env / env.max() + 1e-4)
+    return db, int(np.argmax(db > -6)), len(db) - int(np.argmax(db[::-1] > -15))
+
+
+def filled(db):
+    """The same curve without its valleys."""
+    return np.minimum(np.maximum.accumulate(db), np.maximum.accumulate(db[::-1])[::-1])
+
+
+def flaws(x):
+    """How far a held kana is from one steady sound; 0 is perfect. The engine is not used to holding a vowel:
+    it may stop and start again half way, creak at the end or be over too soon."""
+    db, a, b = vowel(x)
+    held = db[a:b]
+    f0, _ = pw.harvest(x, SR, f0_floor=90, f0_ceil=550, frame_period=5)
+    f0 = f0[a:b][f0[a:b] > 0]
+    if len(f0) < 30:
+        return 99
+    tone = 12 * np.log2(f0 / np.median(f0))
+    third = len(held) // 3
+    return (max(filled(held) - held) + 40 * np.mean(np.abs(tone) > 4) + 60 * max(0, 0.27 - len(held) * 0.005)
+            + max(0, held[:third].mean() - held[-third:].mean() - 6) / 2 + max(0, np.ptp(np.percentile(tone, [8, 92])) - 3) / 2)
+
+
+# Beats sharing the vowel, its seconds, and how much below PITCH; what worked most often comes first.
+TRIES = [(3, 0.36, 0), (2, 0.30, 0.08), (3, 0.30, 0.08), (1, 0.30, 0), (3, 0.36, 0.08), (2, 0.36, 0), (3, 0.33, 0.04), (2, 0.33, 0.04), (3, 0.30, 0), (2, 0.30, 0), (1, 0.33, 0.04), (4, 0.36, 0.04)]
+
+
+def say_kana(kana):
+    """The steadiest of several tries at one kana.
+
+    After a silence this voice starts が almost like か, so the hum that people make before が is put back."""
+    sound = to_katakana(kana).replace("ヲ", "オ").replace("ヂ", "ジ").replace("ヅ", "ズ")
+    best = None
+    for parts, held, lower in TRIES:
+        query, start, end = in_sentence(sound, parts, held, PITCH - lower)
+        x = synthesize(query)[int((start - 0.02) * SR) : int((end + 0.2) * SR)].copy()
+        bad = flaws(x)
+        if best is None or bad < best[0]:
+            best = bad, x
+        if bad < 1.5:
+            break
+    bad, x = best
+    # Level out what is left of a dip.
+    db, a, b = vowel(x)
+    lift = np.zeros(len(db))
+    lift[a:b] = np.minimum(6, filled(db[a:b]) - db[a:b])
+    lift = np.convolve(lift, np.hanning(9) / np.hanning(9).sum(), "same")
+    x *= 10 ** (np.interp(np.arange(len(x)) / STEP - 0.5, np.arange(len(lift)), lift) / 20)
+    x = np.concatenate([np.zeros(SR // 10), x])
+    if sound[0] in "ガギグゲゴザジズゼゾダデドバビブベボ":
+        env = steps(x)
+        at = int(np.argmax(env > env.max() * 0.04)) * STEP + SR // 250
+        low = sosfiltfilt(butter(4, 900, "low", fs=SR, output="sos"), x)[at + SR // 10 : at + SR // 5]
+        y = hum() * 0.35 * np.sqrt(np.mean(low**2) / np.mean(hum() ** 2))
+        t = np.arange(len(y)) / SR
+        x[at - len(y) : at] += y * np.clip(t / 0.02, 0, 1) * np.clip((len(y) / SR - t) / 0.008, 0, 1)
+    return x, sound, f"not quite steady ({bad:.1f})" if bad > 4 else ""
+
+
+def tidy(x, before=0.035, after=0.09):
+    """Even silence around the word, and the same loudness for all."""
+    env = steps(x)
+    heard = np.flatnonzero(env > env.max() * 0.015)
+    first, last = heard[0] * STEP, (heard[-1] + 1) * STEP
+    x = np.concatenate([np.zeros(SR // 10), x, np.zeros(SR // 10)])
+    x = x[first + SR // 10 - int(before * SR) : last + SR // 10 + int(after * SR)].copy()
+    n = int(0.012 * SR)
+    x[:n] *= np.linspace(0, 1, n)
+    x[-n * 2 :] *= np.linspace(1, 0, n * 2)
+    x *= 10 ** ((LOUD - loudness(x)) / 20)
+    return x * min(1, PEAK / np.abs(x).max())
+
+
+def encode(x, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", "64k", "-map_metadata", "-1", str(path)],
+        input=(np.clip(x, -1, 1) * 32767).astype("<i2").tobytes(), check=True)
+
+
+# ---------------------------------------------------------------- files
+
+def jobs():
+    """{clip: (kana, usual spelling)}, without a spelling for the single kana."""
+    out = {f"kana/{i}": (k["h"],) for i, k in KANA.items()}
+    for kana, jp in all_words():
+        name = f"words/{clip_id(kana)}"
+        other = out.setdefault(name, (kana, jp))[0]
+        assert to_katakana(other) == to_katakana(kana), f"{kana} and {other} would share the clip {name}"
+    return out
+
+
+def main(args):
+    everything = jobs()
+    recipe = lambda job: " ".join(map(str, [*job, *([ACCENT[job[0]]] if job[0] in ACCENT else []), f"v{VERSION}"]))
+    record = json.loads(RECORD.read_text("utf8")) if RECORD.exists() else {}
+    names = [a for a in args if not a.startswith("-")]
+    todo = {c: j for c, j in everything.items()
+            if "--all" in args or j[0] in names or (not names and (not (AUDIO / f"{c}.mp3").exists() or record.get(c, {}).get("from") != recipe(j)))}
+
+    def one(item):
+        clip, job = item
+        if len(kana_in(job[0])) > 1:
+            query, note = word_query(*job)
+            x = synthesize(query)
+            said = "/".join("".join(m["text"] + ("'" if i + 1 == p["accent"] < len(p["moras"]) else "") for i, m in enumerate(p["moras"])) for p in query["accent_phrases"])
+        else:
+            x, said, note = say_kana(job[0])
+        encode(tidy(x), AUDIO / f"{clip}.mp3")
+        return clip, {"from": recipe(job), "said": said}, note and f"{job[0]}: {note}. Said as {said}"
+
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            done = list(pool.map(one, todo.items()))
+    except urllib.error.URLError as e:
+        sys.exit(f"No VOICEVOX engine at {ENGINE} ({e.reason}). Start it with tools/voicevox.sh; see the top of this file.")
+    record = {c: r for c, r in sorted((record | {c: r for c, r, _ in done}).items()) if c in everything}
+    RECORD.write_text("{\n" + ",\n".join(f"{json.dumps(c)}: {json.dumps(r, ensure_ascii=False)}" for c, r in record.items()) + "\n}\n", "utf8")
+    for folder in ("kana", "words"):
+        for old in (AUDIO / folder).glob("*.mp3"):
+            if f"{folder}/{old.stem}" not in everything:
+                old.unlink()
+    print(f"built {len(done)} of {len(everything)} clips", *[n for *_, n in done if n], sep="\n  ")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

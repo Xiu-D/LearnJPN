@@ -11,6 +11,13 @@ describe('saved data', () => {
     expect(s.voice).toBe('app')
     expect(parse(JSON.stringify(s))).toEqual(s)
   })
+  it('moves everyone to the new voice once, and keeps the phone voice for whoever picks it later', () => {
+    const old = parse(JSON.stringify({ v: 1, done: { 'h-a': 3 }, voice: 'phone' }))!
+    expect(old).toMatchObject({ done: { 'h-a': 3 }, voice: 'app', effects: true })
+    expect(parse(JSON.stringify({ ...old, voice: 'phone' }))!.voice).toBe('phone')
+    expect(parse(JSON.stringify({ ...old, voice: 'phone', effects: false }))).toMatchObject({ voice: 'phone', effects: false })
+    expect(parse('{"v":1}')).toMatchObject({ voice: 'app', effects: true })
+  })
   it('refuses foreign files', () => {
     for (const t of [null, '', '{', '[]', '{"v":2}', 'null']) expect(parse(t)).toBeNull()
   })

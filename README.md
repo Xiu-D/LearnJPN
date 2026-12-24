@@ -35,6 +35,8 @@ npm run e2e      # 用手機尺寸的瀏覽器走完整個 App（先 build）
 ## 素材授權
 
 - 筆順：KanjiVG © Ulrich Apel，CC BY-SA 3.0。`src/data/strokes.gen.json` 由它改作，採相同授權。
-- 發音與歌聲：HTS Voice "Mei" © 名古屋工業大學 MMDAgent Project Team，CC BY 3.0。
+- 發音：VOICEVOX:WhiteCUL。`public/audio/kana` 和 `public/audio/words` 由 [VOICEVOX](https://voicevox.hiroshiba.jp) 合成，拿去別處用時也要標示這個名稱，並遵守 [WhiteCUL 的規約](https://www.whitecul.com/guideline)。
+- 音效：`tools/build_sfx.py` 自製。
+- 歌聲：HTS Voice "Mei" © 名古屋工業大學 MMDAgent Project Team，CC BY 3.0。
 - 字型：Huninn、Klee One，SIL Open Font License 1.1。
 - 歌曲：〈五十音のうた〉〈てんてんのうた〉〈ちいさい ゃゅょ〉為原創旋律；〈ちょうちょう〉〈さくらさくら〉為公版。
