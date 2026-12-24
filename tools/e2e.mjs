@@ -32,6 +32,8 @@ async function open(name, options = {}, state, init, arg) {
   page.setDefaultTimeout(8000)
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
+  // The mountain is large: wait until it has been painted.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))))
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
@@ -123,6 +125,7 @@ const jobs = {
     const s = await page.evaluate(() => JSON.parse(localStorage.learnjpn))
     check(s.done['h-a'] === 3, `stages saved: ${JSON.stringify(s.done)}`)
     check('あいうえお'.split('').every((c) => ['read', 'listen', 'write'].every((k) => s.cards[`${c}:${k}`])), 'cards saved for the whole row')
+    check((await page.locator('.count b').textContent()) === '3', 'three lanterns lit')
     check(await page.locator('[data-unit=h-k]').isEnabled(), 'next row opened')
     check(await page.locator('[data-unit=h-s]').isDisabled(), 'later row stays closed')
     await shot('after')

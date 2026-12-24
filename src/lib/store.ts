@@ -96,3 +96,5 @@ export const nextUnit = (s: State) => {
   const furthest = UNITS.findLastIndex((u) => stagesDone(s, u) > 0)
   return open.find((u) => stagesDone(s, u) > 0) ?? open.find((u) => UNITS.indexOf(u) > furthest) ?? open[0] ?? UNITS[0]!
 }
+/** One tail to begin with and one more for every five rows completed: nine, as in the stories, when all 40 are. */
+export const tailsOf = (s: State) => 1 + Math.floor(UNITS.filter((u) => stagesDone(s, u) === 3).length / 5)

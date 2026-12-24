@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { createContext, useContext, useEffect, useRef } from 'react'
 import { say } from '../lib/audio'
+import { Fox, type Mood } from './Fox'
+import { Flame } from './shrine'
 
 const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
@@ -9,11 +11,12 @@ const PATHS = {
   sound: 'M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11',
   mic: 'M12 4a2.8 2.8 0 00-2.8 2.8v4.4a2.8 2.8 0 005.6 0V6.8A2.8 2.8 0 0012 4zM6 11.5a6 6 0 0012 0M12 17.5V20',
   gear: 'M5 7h8M17 7h2M5 17h2M11 17h8M15 4.8v4.4M9 14.8v4.4',
-  learn: 'M4.8 3.8L9 7q3-.9 6 0l4.200-3.200q1.500 5 .6 8.700-1.300 6-7.800 7.500-6.500-1.500-7.800-7.500-.9-3.700.6-8.700zM9 12.300h.01M15 12.300h.01M10.800 16.200q1.200 1 2.400 0',
-  chart: 'M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 13.500h6v6h-6z',
+  learn: 'M2.800 4.500q9.200 2.600 18.400 0M4.500 10.500h15M7.500 6.300L6.500 20M16.500 6.300l1 13.700',
+  chart: 'M9 3.500h6M9 20.500h6M8 6.500h8a3.500 3.500 0 013.500 3.500v4a3.500 3.500 0 01-3.500 3.500H8A3.500 3.500 0 014.500 14v-4A3.500 3.500 0 018 6.500zM4.700 12h14.600',
   song: 'M9 17.500V6l10-2v11.500M9 17.500a2.500 2.500 0 11-5 0 2.500 2.500 0 015 0zM19 15.500a2.500 2.500 0 11-5 0 2.500 2.500 0 015 0z',
   review: 'M19.500 12a7.500 7.500 0 11-2.400-5.500M19.500 4v4h-4',
   share: 'M12 15V4M8.500 7L12 3.500 15.500 7M7 11H5.500v9h13v-9H17',
+  next: 'M9.500 5.500L16 12l-6.500 6.500',
   check: 'M5 12.500l4.500 4.500L19 7.500',
 }
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
@@ -48,5 +51,29 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         {children}
       </div>
     </dialog>
+  )
+}
+
+/** How the last answer went, and how many were right in a row. */
+export const Cheer = createContext<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
+
+/** The fox looks over the edge of the answers. One flame joins it for every right answer in a row, five at most. */
+export function Buddy() {
+  const { mood, streak, beat } = useContext(Cheer)
+  return (
+    <span className={`buddy buddy-${mood}`} aria-hidden="true">
+      <span className="buddy-fox" key={mood === 'still' ? 'still' : beat}>
+        <Fox mood={mood} color="var(--field)" />
+        <svg viewBox="0 0 40 10" className="buddy-paws">
+          <ellipse cx="9" cy="5" rx="8" ry="4.6" />
+          <ellipse cx="31" cy="5" rx="8" ry="4.6" />
+        </svg>
+      </span>
+      {Array.from({ length: Math.min(5, streak) }, (_, i) => (
+        <span key={i} className="buddy-fire" data-spot={i}>
+          <Flame />
+        </span>
+      ))}
+    </span>
   )
 }
