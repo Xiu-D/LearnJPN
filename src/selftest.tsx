@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { KANA, UNITS, WORDS } from './data/course'
 import strokeFile from './data/strokes.gen.json'
-import { clipOf, load } from './lib/audio'
+import { clipOf, context, cue, load, say } from './lib/audio'
 import { record } from './lib/recorder'
 import { askToHear, canHear, guesses, match } from './lib/speech'
 import { TRACKS, trackOf, type Track } from './lib/songs'
@@ -48,6 +48,10 @@ async function run() {
       await show()
     }
   report.microphone = await within(record(1).then((r) => r.result).then((b) => `${b.duration.toFixed(1)} s`), 10)
+  // After a recording iOS may leave the sound off: is the chime's word still said, and how long does the pair take?
+  const from = performance.now()
+  cue('right', 3)
+  report.sound = await within(say('さくら').then(() => `${context().state}, ${((performance.now() - from) / 1000).toFixed(1)} s`), 10)
   report.readings = await within(tokenize(parseLyrics('夏の 海で、花火を見る\n新しい花')), 5)
   await show()
   await video()

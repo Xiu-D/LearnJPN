@@ -22,8 +22,9 @@ Teaches Japanese kana to Traditional Chinese readers, as an iPhone app (Capacito
 
 | Changed | Run |
 |---|---|
-| a word or kana | `python tools/build_audio.py words` (or `kana`), then fonts; a new letter also needs `tools/build_strokes.py` |
-| a song in `tracks.json` | `node tools/check_videos.mjs` (needs YouTube; also runs in the simulator job), then `python tools/build_audio.py words`, then fonts |
+| a word or kana | `tools/voicevox.sh <folder>` in another terminal, `python tools/build_voice.py`, `python tools/check_audio.py`, then fonts; a new letter also needs `tools/build_strokes.py` |
+| a song in `tracks.json` | `node tools/check_videos.mjs` (needs YouTube; also runs in the simulator job), then as for a word |
+| a sound effect | `python tools/build_sfx.py`, then `python tools/check_audio.py` |
 | any visible text | `python tools/build_fonts.py <folder>`; each tool's docstring says where its input comes from |
 
 Python packages: `tools/requirements.txt`; also needs ffmpeg.
@@ -36,6 +37,8 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - Speech is recognised only in the iPhone app; the web version compares by ear, because recognition is unreliable in home-screen web apps (WebKit bug 225298). Recognition makes mistakes, so it never blocks a lesson or grades a card.
 - Recognition hints are all words of the row, never only the expected one.
 - File names in `public/` stay plain ASCII: signing tools on Windows can fail on others.
+- The voice is VOICEVOX:WhiteCUL. Its terms require that credit wherever the clips are used: keep it in Settings and README.
+- An answer's effect is heard first and the word after it: call `cue` and `say` in the same tap and `src/lib/audio.ts` puts them in order.
 - iOS audio: `audioSession` must go back to `playback` after recording, or sound comes from the earpiece.
 - **Copyright.** The repository is public. Never put audio, video, cover art or lyric lines (original, romanised or translated) of a song in it, and never download from YouTube. Allowed: title, artist, year, link to the official video, single words and two- or three-word phrases that occur in the song, and our own explanations. A test caps the length of entries.
 - YouTube's rules for its player: visible, at least 200 by 200 px, nothing drawn over it, its controls and logo untouched, paused in the background.
