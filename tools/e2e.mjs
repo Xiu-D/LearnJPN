@@ -334,7 +334,7 @@ async function noVideo() {
   await page.unroute('https://www.youtube.com/iframe_api')
   await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: YOUTUBE.replace('refuse: 0', 'refuse: 150') }))
   await page.getByRole('button', { name: '再試一次' }).click()
-  await page.getByText('不能在這裡播放').waitFor()
+  await page.getByText('不讓這支影片在這裡播放').waitFor()
   await shot('refused')
   const link = page.getByRole('link', { name: '在 YouTube 打開' })
   check((await link.getAttribute('href')) === `https://www.youtube.com/watch?v=${tracks.find((t) => t.id === 'lemon').video}`, 'songs: link to YouTube')

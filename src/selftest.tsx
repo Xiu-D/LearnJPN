@@ -63,7 +63,10 @@ const step = async (name: string) => {
   await wait(12)
 }
 
-/** Plays every song's video through ios/App/App/VideoPlayer.swift. YouTube may refuse a simulator in a data centre. */
+/**
+ * Plays the songs' videos through ios/App/App/VideoPlayer.swift. On GitHub's Macs YouTube answers "Sign in to confirm
+ * you're not a bot", whatever the video, and the player reports that as error 150: only a phone can show real playback.
+ */
 async function video() {
   document.body.innerHTML = '<div id="box" style="position:absolute;top:70px;left:0;width:100%;aspect-ratio:16/9"></div>'
   const box = document.getElementById('box')!
@@ -96,10 +99,10 @@ async function video() {
   await wait(1)
   await note({ moving: v.moving() })
   v.close()
-  // Then each one just long enough to see that it starts.
+  // Then each one just long enough to see that it starts, unless YouTube refuses this machine.
   const all: Record<string, string> = {}
   report.videos = all
-  for (const t of TRACKS) {
+  for (const t of r.plays ? TRACKS : []) {
     const { v, seen, until } = watch(t)
     v.play()
     const ok = await until(v.moving, 12)
