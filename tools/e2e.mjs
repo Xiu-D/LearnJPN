@@ -584,6 +584,8 @@ const jobs = {
     const state = { openAll: true, done: { 'h-a': 3, 'k-a': 1 } }
     await Promise.all([['small', { viewport: { width: 375, height: 553 } }], ['large', { viewport: { width: 440, height: 880 }, colorScheme: 'dark' }]].map(async ([name, o]) => {
       const { ctx, page, shot } = await open(name, o, state)
+      await page.locator('.mountain').waitFor()
+      await page.waitForTimeout(300)
       await shot('learn')
       await page.locator('[data-unit=k-w]').click()
       await page.waitForTimeout(500)
