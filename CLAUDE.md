@@ -39,4 +39,5 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - iOS audio: `audioSession` must go back to `playback` after recording, or sound comes from the earpiece.
 - **Copyright.** The repository is public. Never put audio, video, cover art or lyric lines (original, romanised or translated) of a song in it, and never download from YouTube. Allowed: title, artist, year, link to the official video, single words and two- or three-word phrases that occur in the song, and our own explanations. A test caps the length of entries.
 - YouTube's rules for its player: visible, at least 200 by 200 px, nothing drawn over it, its controls and logo untouched, paused in the background.
+- YouTube refuses cloud machines ("Sign in to confirm you're not a bot", reported as error 150), so CI can show that the player loads, never that a song plays. Check playback on a phone.
 - YouTube ids: ship only official uploads found by search, with `source` saying where. Embedding can be switched off at any time, so every other step of a song must work without the video.

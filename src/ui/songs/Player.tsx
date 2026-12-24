@@ -10,7 +10,7 @@ import { lookOf } from './Sleeve'
 
 const TROUBLE: Record<Trouble, string> = {
   offline: '影片沒有載入。影片放在 YouTube，要連上網路才能播放。',
-  refused: '這支影片現在不能在這裡播放，可以改到 YouTube 看。',
+  refused: 'YouTube 不讓這支影片在這裡播放。有開 VPN 就先關掉再試，或改到 YouTube 看。',
   gone: '這支影片已經從 YouTube 下架，或改成不公開。',
   failed: '播放器出了問題，再試一次看看。',
 }
