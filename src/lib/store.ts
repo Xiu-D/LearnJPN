@@ -13,11 +13,13 @@ export interface State {
   /** Answers given per local day number. */
   days: Record<string, number>
   voice: 'phone' | 'app'
+  /** Sound effects, and taps in the hand in the iPhone app. */
+  effects: boolean
   openAll: boolean
   hideInstall: boolean
 }
 
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, voice: 'phone', openAll: false, hideInstall: false })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, voice: 'app', effects: true, openAll: false, hideInstall: false })
 
 const isCard = (id: string) => {
   const [ch, skill] = id.split(':')
@@ -37,7 +39,9 @@ export function parse(text: string | null): State | null {
         isCard(id) && isRecord(c) && Number.isInteger(c.box) && Number.isInteger(c.due) ? [[id, { box: Math.min(6, Math.max(0, c.box as number)), due: c.due as number }]] : [],
       ),
     )
-    return { ...fresh(), done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice: raw.voice === 'app' ? 'app' : 'phone', openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
+    // Before there were effects, 'phone' was saved for everyone, chosen or not: those move to the new voice once.
+    const voice = raw.voice === 'phone' && typeof raw.effects === 'boolean' ? 'phone' : 'app'
+    return { ...fresh(), done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice, effects: raw.effects !== false, openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
   } catch {
     return null
   }

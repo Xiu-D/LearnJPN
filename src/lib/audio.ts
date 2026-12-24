@@ -1,5 +1,6 @@
 import songFile from '../data/songs.gen.json'
 import { KANA, WORDS, clipId, toKatakana } from '../data/course'
+import { touch } from './haptics'
 import { getState } from './store'
 
 export interface Note {
@@ -36,20 +37,55 @@ type SessionType = 'playback' | 'play-and-record'
 export function audioSession(type: SessionType) {
   const nav = navigator as Navigator & { audioSession?: { type: string } }
   if (nav.audioSession) nav.audioSession.type = type
+  // Recording interrupts the sound; bring it back before the next answer needs it.
+  if (type === 'playback' && ctx) unlock()
 }
 
 let ctx: AudioContext | null = null
+let watching = false
 export function context() {
   if (!ctx) {
     audioSession('playback')
-    ctx = new AudioContext()
+    if (!watching) document.addEventListener('visibilitychange', () => (mark = ctx && { wall: performance.now(), clock: ctx.currentTime }))
+    watching = true
+    const c = (ctx = new AudioContext())
+    c.onstatechange = () => (mark = null)
+    mark = null
+    hit = Promise.resolve(0)
+    tails = []
+    for (const name of EFFECTS) load(`sfx/${name}.mp3`).catch(() => {})
   }
   return ctx
 }
-/** Browsers only start audio inside a tap, and iOS suspends it again after interruptions. */
+
+/** What the audio clock said, and when. */
+let mark: { wall: number; clock: number } | null = null
+/** After a locked screen iOS can call the context "running" while its clock stands still, and nothing is heard. */
+function stalled(c: AudioContext) {
+  const was = mark
+  const now = performance.now()
+  if (was && now - was.wall < 200) return false
+  mark = { wall: now, clock: c.currentTime }
+  return was !== null && c.currentTime - was.clock < 0.02
+}
+/** Browsers only start audio inside a tap, and iOS stops it for calls, a locked screen, a recording or its own voice. */
 export function unlock() {
   const c = context()
   if (c.state !== 'running') void c.resume().catch(() => {})
+  else if (stalled(c)) {
+    ctx = null
+    void c.close().catch(() => {})
+    void context().resume().catch(() => {})
+  }
+}
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+/** The context once it makes sound, or null when iOS keeps it quiet: a sound that comes late is worse than none. */
+async function awake() {
+  unlock()
+  const c = context()
+  if (c.state !== 'running') await Promise.race([c.resume().catch(() => {}), wait(400)])
+  return c === ctx && c.state === 'running' ? c : null
 }
 
 const buffers = new Map<string, Promise<AudioBuffer>>()
@@ -63,23 +99,34 @@ export function load(path: string): Promise<AudioBuffer> {
     })
     b.catch(() => buffers.delete(path))
     buffers.set(path, b)
-    // Songs are large once decoded; keep the cache small.
-    if (buffers.size > 60) buffers.delete(buffers.keys().next().value!)
+    // Songs are large once decoded; keep the cache small. The effects stay, so they are never late.
+    if (buffers.size > 80) buffers.delete([...buffers.keys()].find((k) => !k.startsWith('sfx/'))!)
   }
   return b
 }
 
-let playing: AudioBufferSourceNode[] = []
+interface Playing {
+  src: AudioBufferSourceNode
+  gain: GainNode
+}
+let playing: Playing[] = []
+/** The word being said, which an answer cuts short. */
+let speaking: Playing | null = null
 let turn = 0
+/** Ends a sound without a click. */
+function fade({ src, gain }: Playing) {
+  const now = src.context.currentTime
+  try {
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setTargetAtTime(0, now, 0.012)
+    src.stop(now + 0.06)
+  } catch {
+    // Never started, or made by a context that is gone.
+  }
+}
 export function stopAll() {
   turn++
-  for (const n of playing) {
-    try {
-      n.stop()
-    } catch {
-      // Never started.
-    }
-  }
+  playing.forEach(fade)
   playing = []
   if ('speechSynthesis' in window) speechSynthesis.cancel()
 }
@@ -89,21 +136,21 @@ export function playBuffer(buffer: AudioBuffer, { at = 0, offset = 0, duration: 
   const c = context()
   const src = c.createBufferSource()
   const g = c.createGain()
-  const start = at || c.currentTime
+  const start = Math.max(at, c.currentTime)
   src.buffer = buffer
   g.gain.setValueAtTime(gain, start)
   g.gain.setValueAtTime(gain, start + Math.max(0, duration - 0.05))
   g.gain.linearRampToValueAtTime(0, start + duration)
   src.connect(g).connect(c.destination)
   src.start(start, offset, duration)
-  playing.push(src)
-  const ended = new Promise<void>((done) => {
-    src.onended = () => {
-      playing = playing.filter((p) => p !== src)
-      done()
-    }
+  const node = { src, gain: g }
+  playing.push(node)
+  // The clock may stop for good before the end; whoever waits for this has to go on.
+  const late = wait((start - c.currentTime + duration + 0.5) * 1000)
+  const ended = Promise.race([late, new Promise<void>((done) => (src.onended = () => done()))]).then(() => {
+    playing = playing.filter((p) => p !== node)
   })
-  return { gain: g, ended }
+  return { gain: g, ended, node }
 }
 
 /** The best Japanese voice on the device, if there is one. */
@@ -133,44 +180,102 @@ function speakByPhone(text: string, voice: SpeechSynthesisVoice, rate: number) {
 
 export const clipOf = (text: string) => (KANA.has(text) ? `kana/${KANA.get(text)!.id}.mp3` : `words/${clipId(text)}.mp3`)
 
-/** Says a kana or a course word. */
+/** Says a kana or a course word, after the main part of an effect asked for in the same tap. */
 export async function say(text: string, source = getState().voice): Promise<void> {
   stopAll()
   unlock()
   const mine = turn
+  // The caller may ask for its effect only after this.
+  await null
+  const free = await hit
+  if (mine !== turn) return
   const voice = source === 'phone' ? phoneVoice() : null
   if (voice) {
+    await wait(Math.min(HOLD.done, Math.max(0, free - context().currentTime)) * 1000)
+    if (mine !== turn) return
     // A lone は or へ can be read as a particle; katakana cannot.
     const spoken = KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text)
-    if (await speakByPhone(spoken, voice, 0.8)) return
-    if (mine !== turn) return
+    const said = await speakByPhone(spoken, voice, 0.8)
+    // The phone's voice takes the sound away from the page.
+    unlock()
+    if (said || mine !== turn) return
   }
   try {
     const b = await load(clipOf(text))
-    if (mine === turn) await playBuffer(b).ended
+    const c = await awake()
+    if (!c || mine !== turn) return
+    // Never later than the longest effect: a new context starts its clock again.
+    const at = Math.max(c.currentTime, Math.min(free, c.currentTime + HOLD.done))
+    for (const g of tails) g.gain.setTargetAtTime(0.3, Math.max(c.currentTime, at - 0.03), 0.04)
+    const { ended, node } = playBuffer(b, { at })
+    speaking = node
+    await ended
   } catch {
     // Offline before the clip was cached: the lesson still works by reading.
   }
 }
 
-/** Small wooden and koto-like cues, made on the spot. */
-export function cue(kind: 'right' | 'wrong' | 'tap' | 'done') {
-  const c = context()
-  const tone = (f: number, at: number, len: number, vol: number, type: OscillatorType = 'triangle') => {
-    const o = c.createOscillator()
-    const g = c.createGain()
-    const t = c.currentTime + at
-    o.type = type
-    o.frequency.value = f
-    g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(vol, t + 0.005)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len)
-    o.connect(g).connect(c.destination)
-    o.start(t)
-    o.stop(t + len)
+const RIGHT = 10
+const EFFECTS = ['wrong', 'tap', 'slap', 'done', ...Array.from({ length: RIGHT }, (_, i) => `right-${i + 1}`)]
+/** Seconds an effect has to itself before a word may follow. */
+const HOLD = { right: 0.34, best: 0.5, slap: 0.3, wrong: 0.32, done: 1.1, tap: 0 }
+/** When the last effect leaves room for a word, on the context's clock. */
+let hit: Promise<number> = Promise.resolve(0)
+/** Volume of the last effect, turned down once a word follows. */
+let tails: GainNode[] = []
+
+/** The chime for this many right answers in a row: up a step each time, special at 3, 5 and 10, then 6 to 9 again. */
+export const chime = (streak: number) => {
+  const n = Math.max(1, Math.floor(streak))
+  return `right-${n <= RIGHT ? n : n % 10 === 0 ? 10 : n % 5 === 0 ? 5 : 5 + (n % 5)}`
+}
+
+/**
+ * Sound and touch for an answer. `streak` counts right answers in a row, this one included.
+ * `slap` is `right` for the card game: the card hits the mat, then the chime.
+ */
+export function cue(kind: 'right' | 'wrong' | 'tap' | 'done' | 'slap', streak = 0) {
+  if (!getState().effects) return
+  if (kind !== 'tap') {
+    touch(kind, streak)
+    // The question has been answered: what is still being said would only bury the effect.
+    if (speaking) fade(speaking)
+    speaking = null
+    tails = []
+    if ('speechSynthesis' in window && speechSynthesis.speaking) speechSynthesis.cancel()
   }
-  if (kind === 'right') [659, 880].forEach((f, i) => tone(f, i * 0.09, 0.4, 0.12))
-  if (kind === 'wrong') [196, 165].forEach((f, i) => tone(f, i * 0.13, 0.3, 0.14, 'sine'))
-  if (kind === 'tap') tone(1150, 0, 0.06, 0.08, 'sine')
-  if (kind === 'done') [440, 494, 659, 740, 880].forEach((f, i) => tone(f, i * 0.12, 0.8, 0.12))
+  const ring = async (name: string, after = 0, gain = 1) => {
+    const b = await load(`sfx/${name}.mp3`)
+    const c = await awake()
+    if (!c) return 0
+    const at = c.currentTime + after
+    const g = c.createGain()
+    const src = c.createBufferSource()
+    src.buffer = b
+    g.gain.value = gain
+    src.connect(g).connect(c.destination)
+    src.start(at, silence(b))
+    if (kind !== 'tap') tails.push(g)
+    return at
+  }
+  const name = chime(streak)
+  const struck = kind === 'right' ? ring(name) : ring(kind)
+  if (kind === 'slap') void ring(name, 0.07, 0.6).catch(() => {})
+  if (kind === 'tap') return void struck.catch(() => {})
+  const hold = HOLD[kind === 'right' && ['right-3', 'right-5', 'right-10'].includes(name) ? 'best' : kind]
+  hit = Promise.race([struck, wait(500).then(() => 0)]).then(
+    (at) => (at ? at + hold : 0),
+    () => 0,
+  )
+}
+
+/** Some browsers leave the silence that MP3 puts in front; an effect must not wait for it. */
+const starts = new WeakMap<AudioBuffer, number>()
+function silence(b: AudioBuffer) {
+  let s = starts.get(b)
+  if (s === undefined) {
+    const first = b.getChannelData(0).findIndex((v) => Math.abs(v) > 0.01)
+    starts.set(b, (s = Math.max(0, first) / b.sampleRate))
+  }
+  return s
 }
