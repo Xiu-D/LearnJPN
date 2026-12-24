@@ -4,8 +4,9 @@ import { clipOf, cue, load, playBuffer, say, songWith, stopAll } from '../lib/au
 import type { Exercise } from '../lib/lesson'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
 import { askToHear, canJudge, hear, type Grade } from '../lib/speech'
-import { Icon, SayButton } from './bits'
+import { Buddy, Icon, SayButton } from './bits'
 import { Fox, type Mouth } from './Fox'
+import { Burst } from './shrine'
 import { Blend, StrokeAnim, WritePad } from './Strokes'
 import { useSong } from './useSong'
 
@@ -26,6 +27,15 @@ const Next = ({ onClick, children = '繼續' }: { onClick: () => void; children?
   <button className="main" onClick={onClick}>
     {children}
   </button>
+)
+
+/** What is being asked hangs from the gate's beam on two cords. */
+const Hang = ({ children }: { children: React.ReactNode }) => <div className="hang">{children}</div>
+const Panel = ({ tall, children }: { tall?: boolean; children: React.ReactNode }) => (
+  <div className={`panel ledge ${tall ? 'panel-tall' : ''}`}>
+    <Buddy />
+    {children}
+  </div>
 )
 
 /** Listen to the row once, then sing it over the band alone. */
@@ -70,11 +80,13 @@ export function Meet({ ex, onNext }: Props<'meet'>) {
   return (
     <>
       <div className="stage">
-        <button className="card card-big" aria-label="重看筆順" onClick={() => (setRun(run + 1), void say(ex.ch))}>
-          <StrokeAnim ch={k.ch} origin={k.origin} run={run} />
-        </button>
+        <Hang>
+          <button className="card card-big" aria-label="重看筆順" onClick={() => (setRun(run + 1), void say(ex.ch))}>
+            <StrokeAnim ch={k.ch} origin={k.origin} run={run} />
+          </button>
+        </Hang>
       </div>
-      <div className="panel">
+      <Panel>
         <div className="fact">
           <strong className="romaji">{k.romaji}</strong>
           <SayButton text={k.ch} />
@@ -82,7 +94,7 @@ export function Meet({ ex, onNext }: Props<'meet'>) {
         <p>{k.tip}</p>
         {k.sound && <p className="soft">發音：{k.sound}</p>}
         <Next onClick={onNext} />
-      </div>
+      </Panel>
     </>
   )
 }
@@ -117,9 +129,11 @@ export function Rule({ ex, onNext }: Props<'rule'>) {
   return (
     <>
       <div className="stage">
-        <div className="card card-big">{unit.kind === 'blend' ? <Blend ch={k.ch} run={run} /> : <StrokeAnim ch={k.ch} onto={k.from} run={run} />}</div>
+        <Hang>
+          <div className="card card-big">{unit.kind === 'blend' ? <Blend ch={k.ch} run={run} /> : <StrokeAnim ch={k.ch} onto={k.from} run={run} />}</div>
+        </Hang>
       </div>
-      <div className="panel">
+      <Panel>
         <ul className="rule-row">
           {ex.list.map((c, i) => (
             <li key={c}>
@@ -133,7 +147,7 @@ export function Rule({ ex, onNext }: Props<'rule'>) {
         <p>{unit.rule}</p>
         <p className="soft rule-sound">{k.sound}</p>
         <Next onClick={onNext} />
-      </div>
+      </Panel>
     </>
   )
 }
@@ -146,15 +160,17 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
   return (
     <>
       <div className="stage">
-        <div className="card card-big card-word">
-          <span className={`corner kana ${first.length > 1 ? 'corner-two' : ''}`}>{first}</span>
-          <span className="pic">{w.pic}</span>
-          <strong className="kana" style={fit(w.kana)}>
-            {w.kana}
-          </strong>
-        </div>
+        <Hang>
+          <div className="card card-big card-word">
+            <span className={`corner kana ${first.length > 1 ? 'corner-two' : ''}`}>{first}</span>
+            <span className="pic">{w.pic}</span>
+            <strong className="kana" style={fit(w.kana)}>
+              {w.kana}
+            </strong>
+          </div>
+        </Hang>
       </div>
-      <div className="panel">
+      <Panel>
         <div className="fact">
           <span>
             <b className="mean">{w.zh}</b>
@@ -168,7 +184,7 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
           </p>
         )}
         <Next onClick={onNext} />
-      </div>
+      </Panel>
     </>
   )
 }
@@ -197,16 +213,20 @@ export function Choice({ ex, onAnswer }: Props<'choice'>) {
   return (
     <>
       <div className="stage">
-        <h2 className="ask">{ASK[ex.mode]}</h2>
-        {bySound ? (
-          <SayButton text={ex.answer} big />
-        ) : (
-          <div className="card">
-            <strong style={fit(ex.answer)} className={ex.mode === 'romaji-kana' ? 'romaji-big' : `kana ${picture ? 'word-big' : ex.answer.length > 1 ? 'kana-big kana-two' : 'kana-big'}`}>{ex.mode === 'romaji-kana' ? kanaOf(ex.answer).romaji : ex.answer}</strong>
+        <Hang>
+          <div className={`card card-ask ${picked === null ? '' : 'swing'}`}>
+            <h2 className="ask">{ASK[ex.mode]}</h2>
+            {bySound ? (
+              <SayButton text={ex.answer} big />
+            ) : (
+              <strong style={fit(ex.answer)} className={ex.mode === 'romaji-kana' ? 'romaji-big' : `kana ${picture ? 'word-big' : ex.answer.length > 1 ? 'kana-big kana-two' : 'kana-big'}`}>
+                {ex.mode === 'romaji-kana' ? kanaOf(ex.answer).romaji : ex.answer}
+              </strong>
+            )}
           </div>
-        )}
+        </Hang>
       </div>
-      <div className="panel">
+      <Panel>
         <div className={`options ${picture ? 'options-pic' : ''}`}>
           {ex.options.map((o) => (
             <button
@@ -218,16 +238,17 @@ export function Choice({ ex, onAnswer }: Props<'choice'>) {
               onClick={() => pick(o)}
             >
               {label(o)}
+              {picked === o && o === ex.answer && <Burst />}
             </button>
           ))}
         </div>
-      </div>
+      </Panel>
     </>
   )
 }
 
 /** The card game: hear the sound, slap the card. */
-export function Karuta({ ex, onCall, onNext }: Props<'karuta'> & { onCall: (ch: string, ok: boolean) => void }) {
+export function Karuta({ ex, onTap, onCall, onNext }: Props<'karuta'> & { /** Every tap; `counts` is false once the card has been shown. */ onTap: (ok: boolean, counts?: boolean) => void; /** The first tap for each call. */ onCall: (ch: string, ok: boolean) => void }) {
   const [at, setAt] = useState(0)
   const [taken, setTaken] = useState<string[]>([])
   const [missed, setMissed] = useState<string | null>(null)
@@ -241,13 +262,13 @@ export function Karuta({ ex, onCall, onNext }: Props<'karuta'> & { onCall: (ch: 
   const tap = (ch: string) => {
     if (!call || taken.includes(ch)) return
     if (ch === call) {
-      cue('right')
+      onTap(true, !missed)
       if (!missed) onCall(ch, true)
       setTaken([...taken, ch])
       setMissed(null)
       setAt(at + 1)
     } else {
-      cue('wrong')
+      onTap(false)
       if (!missed) {
         onCall(call, false)
         setErrors(errors + 1)
@@ -259,18 +280,25 @@ export function Karuta({ ex, onCall, onNext }: Props<'karuta'> & { onCall: (ch: 
   return (
     <>
       <div className="stage stage-low">
-        <h2 className="ask">{call ? '聽聲音，拍下那張牌' : errors ? `拿到 ${ex.calls.length - errors} 張` : '全部拿到了'}</h2>
-        {call ? <SayButton text={call} big /> : <Next onClick={onNext} />}
+        <Hang>
+          <div className="card card-ask">
+            <h2 className="ask">{call ? '聽聲音，拍下那張牌' : errors ? `拿到 ${ex.calls.length - errors} 張` : '全部拿到了'}</h2>
+            {call ? <SayButton text={call} big /> : <Next onClick={onNext} />}
+          </div>
+        </Hang>
       </div>
-      <div className="panel panel-tall">
+      <Panel tall>
         <div className="karuta">
           {ex.board.map((c) => (
-            <button key={c} data-key={c} className={`tile kana ${taken.includes(c) ? 'gone' : ''} ${missed === c ? 'miss' : ''} ${missed && c === call ? 'tell' : ''}`} disabled={taken.includes(c)} onClick={() => tap(c)}>
-              {c}
-            </button>
+            <span key={c}>
+              <button data-key={c} className={`tile kana ${taken.includes(c) ? 'gone' : ''} ${missed === c ? 'miss' : ''} ${missed && c === call ? 'tell' : ''}`} disabled={taken.includes(c)} onClick={() => tap(c)}>
+                {c}
+              </button>
+              {taken.includes(c) && <Burst />}
+            </span>
           ))}
         </div>
-      </div>
+      </Panel>
     </>
   )
 }
@@ -284,10 +312,8 @@ export function Write({ ex, onAnswer }: Props<'write'>) {
   return (
     <div className="stage stage-write">
       <div className="write-ask">
-        <h2 className="ask">{title}</h2>
-        <p className="write-what">
-          {ex.level < 2 && <span className="kana">{k.ch}</span>}
-          {(!ex.heard || twin) && <span className="romaji">{k.romaji}</span>}
+        <h2 className="ask">
+          {title}
           <small>
             {k.script === 'h' ? '平假名' : '片假名'}
             {twin && (
@@ -296,10 +322,16 @@ export function Write({ ex, onAnswer }: Props<'write'>) {
               </>
             )}
           </small>
+        </h2>
+        <p className="write-what">
+          {ex.level < 2 && <span className="kana">{k.ch}</span>}
+          {(!ex.heard || twin) && <span className="romaji">{k.romaji}</span>}
           <SayButton text={ex.ch} />
         </p>
       </div>
-      <WritePad ch={ex.ch} level={ex.level} onDone={(ok) => onAnswer(ok, `再練一次 ${k.ch}`)} />
+      <Panel>
+        <WritePad ch={ex.ch} level={ex.level} onDone={(ok) => onAnswer(ok, `再練一次 ${k.ch}`)} />
+      </Panel>
     </div>
   )
 }
@@ -324,29 +356,34 @@ export function Order({ ex, onAnswer }: Props<'order'>) {
   return (
     <>
       <div className="stage">
-        <h2 className="ask">{w ? '拼出這個字' : ex.sound ? '拼出這個音' : '照順序排好'}</h2>
-        {w && (
-          <div className="spell">
-            <span className="pic">{w.pic}</span>
-            <b>{w.zh}</b>
-            <SayButton text={w.kana} />
+        <Hang>
+          <div className={`card card-ask ${result === null ? '' : 'swing'}`}>
+            <h2 className="ask">{w ? '拼出這個字' : ex.sound ? '拼出這個音' : '照順序排好'}</h2>
+            {w && (
+              <div className="spell">
+                <span className="pic">{w.pic}</span>
+                <b>{w.zh}</b>
+                <SayButton text={w.kana} />
+              </div>
+            )}
+            {ex.sound && (
+              <div className="spell">
+                <b className="romaji">{kanaOf(ex.sound).romaji}</b>
+                <SayButton text={ex.sound} />
+              </div>
+            )}
           </div>
-        )}
-        {ex.sound && (
-          <div className="spell">
-            <b className="romaji">{kanaOf(ex.sound).romaji}</b>
-            <SayButton text={ex.sound} />
-          </div>
-        )}
+        </Hang>
         <div className={`slots kana ${result === null ? '' : result ? 'right' : 'wrong'}`} aria-label="你的答案">
           {ex.answer.map((_, n) => (
             <button key={n} className="tile" disabled={slots[n] === undefined || result !== null} aria-label={slots[n] === undefined ? '空格' : `拿掉 ${ex.tiles[slots[n]!]}`} onClick={() => setSlots(slots.filter((_, x) => x !== n))}>
               {slots[n] === undefined ? '' : ex.tiles[slots[n]!]}
             </button>
           ))}
+          {result && <Burst />}
         </div>
       </div>
-      <div className="panel">
+      <Panel>
         <div className="tiles">
           {ex.tiles.map((c, i) => (
             <button key={i} data-key={c} className={`tile kana ${slots.includes(i) ? 'used' : ''}`} disabled={slots.includes(i) || result !== null} onClick={() => put(i)}>
@@ -354,7 +391,7 @@ export function Order({ ex, onAnswer }: Props<'order'>) {
             </button>
           ))}
         </div>
-      </div>
+      </Panel>
     </>
   )
 }
@@ -384,7 +421,7 @@ const moodOf = (g: Grade | null, w: Word) => (g?.grade === 'clear' ? 'happy' : g
  * Say a word: after a model, or from a picture alone. The iPhone app tells which word it heard; elsewhere the ear judges.
  * Recognition makes mistakes, so it never blocks the lesson and grades no card.
  */
-export function Speak({ ex, onNext }: Props<'speak'>) {
+export function Speak({ ex, onNext, onHeard }: Props<'speak'> & { /** The phone understood the word. */ onHeard: () => void }) {
   const w = WORDS.get(ex.word)!
   const judged = canJudge(w)
   const [model, setModel] = useState<number[]>([])
@@ -422,7 +459,7 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
       if (!alive.current) return
       setGrade(g)
       if (g.grade === 'clear' || g.grade === 'close') {
-        cue('right')
+        onHeard()
         setOpen(true)
       } else if (g.grade === 'other') playMine(m)
     } catch {
@@ -471,18 +508,20 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
   return (
     <>
       <div className="stage">
-        <h2 className="ask">{ex.recall ? '看圖說日文' : '跟著說'}</h2>
-        <div className="card card-word">
-          <span className="pic">{w.pic}</span>
-          {open && (
-            <strong className="kana" style={fit(w.kana)}>
-              {w.kana}
-            </strong>
-          )}
-          <span className="soft">{w.zh}</span>
-        </div>
+        <Hang>
+          <div className="card card-ask card-word">
+            <h2 className="ask">{ex.recall ? '看圖說日文' : '跟著說'}</h2>
+            <span className="pic">{w.pic}</span>
+            {open && (
+              <strong className="kana" style={fit(w.kana)}>
+                {w.kana}
+              </strong>
+            )}
+            <span className="soft">{w.zh}</span>
+          </div>
+        </Hang>
       </div>
-      <div className="panel">
+      <Panel>
         {open ? (
           <Wave bars={model} label="示範" onPlay={() => void say(w.kana)} />
         ) : (
@@ -515,7 +554,7 @@ export function Speak({ ex, onNext }: Props<'speak'>) {
           </button>
           <Next onClick={onNext}>{passed ? '繼續' : mine && !judged ? '很像了' : '先跳過'}</Next>
         </div>
-      </div>
+      </Panel>
     </>
   )
 }

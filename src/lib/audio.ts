@@ -154,7 +154,7 @@ export async function say(text: string, source = getState().voice): Promise<void
 }
 
 /** Small wooden and koto-like cues, made on the spot. */
-export function cue(kind: 'right' | 'wrong' | 'tap' | 'done') {
+export function cue(kind: 'right' | 'wrong' | 'tap' | 'done', _streak = 1) {
   const c = context()
   const tone = (f: number, at: number, len: number, vol: number, type: OscillatorType = 'triangle') => {
     const o = c.createOscillator()
