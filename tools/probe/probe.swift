@@ -5,9 +5,6 @@ import WebKit
 let cases: [(String, String, String)] = [
     ("control / app id", "https://io.github.xiud.learnjpn", "M7lc1UVf-VE"),
     ("gurenge / app id", "https://io.github.xiud.learnjpn", "MpYy6wwqxoo"),
-    ("gurenge / github.io", "https://xiu-d.github.io", "MpYy6wwqxoo"),
-    ("lemon / app id", "https://io.github.xiud.learnjpn", "SX_ViT4Ra7k"),
-    ("control / github.io", "https://xiu-d.github.io", "M7lc1UVf-VE"),
 ]
 final class Probe: NSObject, WKScriptMessageHandler, NSApplicationDelegate {
     var window: NSWindow!
@@ -33,7 +30,7 @@ final class Probe: NSObject, WKScriptMessageHandler, NSApplicationDelegate {
         // What the player itself writes on its error screen.
         setup.userContentController.addUserScript(WKUserScript(source: """
         if (location.host.includes('youtube')) { webkit.messageHandlers.video.postMessage('referrer ' + document.referrer);
-          setInterval(() => { const e = document.querySelector('.ytp-error-content, .ytp-error, yt-player-error-message-renderer'); if (e && e.innerText) webkit.messageHandlers.video.postMessage('SCREEN ' + e.innerText.slice(0, 300)) }, 1000) }
+          setInterval(() => webkit.messageHandlers.video.postMessage('SCREEN ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 400)), 3000) }
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
         let view = WKWebView(frame: window.contentView!.bounds, configuration: setup)
         window.contentView = view
