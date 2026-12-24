@@ -243,6 +243,13 @@ async function song(name, track, options) {
   await button(/^再聽一次/, false).click()
   await rest(300)
   check((await asked('rate')).at(-1)[1] === 1, `${name}: a new round is at full speed`)
+  // Heard to its end, the song can be started once more.
+  await page.waitForFunction(() => window.yt.player.t > 0.3)
+  await page.evaluate(() => (window.yt.player.t = 239.7))
+  await button(/^再聽一次/, false).waitFor()
+  await button(/^再聽一次/, false).click()
+  await rest(900)
+  check(await page.locator('.sg-card').count(), `${name}: a new round after the song has ended`)
   await back()
 
   // The quiz, with one mistake.

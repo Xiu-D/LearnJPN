@@ -39,10 +39,10 @@ export function Catch({ track, replay, onBack }: { track: Track; replay: boolean
     }
     setAgain(false)
   }
-  const ended = again && playing.phase === 'ended'
   useEffect(() => {
-    if (ended) finish()
-  }, [ended])
+    // Only at the moment it ends: a new round begins while the player still says so.
+    if (again && playing.phase === 'ended') finish()
+  }, [playing.phase])
 
   const restart = () => {
     setLoop(null)

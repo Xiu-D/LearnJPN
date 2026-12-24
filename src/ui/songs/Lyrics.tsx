@@ -36,7 +36,7 @@ function Paste({ track, text, onBack, onDone }: { track: Track; text: string; on
       <div className="sg-scroll sg-paste">
         <h2>貼上這首歌的歌詞</h2>
         <p>
-          歌詞有版權，所以 App 裡沒有附。從你買的專輯、串流 App 或歌詞網站複製過來，貼在下面就能逐句練習。
+          歌詞有版權，所以 App 裡沒有附。把你自己手邊的歌詞貼在下面，就能逐句練習。
           <b>歌詞只存在這支手機，不會上傳，也不會放進進度備份。</b>
         </p>
         <textarea
