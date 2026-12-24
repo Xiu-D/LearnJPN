@@ -1409,6 +1409,11 @@ progress::-webkit-progress-value {
   font-size: 0.9rem;
   color: var(--soft);
 }
+.heard-in .icon {
+  width: 1.2em;
+  margin-right: 0.3em;
+  vertical-align: -0.25em;
+}
 
 /* The fox behind the ledge, with a flame for each right answer in a row */
 .buddy {

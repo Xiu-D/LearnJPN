@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { UNITS, WORDS, hasTwin, kanaIn, kanaOf, sizeTwin, unitOf, type Word } from '../data/course'
 import { clipOf, cue, load, playBuffer, say, stopAll } from '../lib/audio'
 import type { Exercise } from '../lib/lesson'
+import { songsWithWord } from '../lib/songs'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
 import { askToHear, canJudge, hear, type Grade } from '../lib/speech'
 import { Buddy, Icon, SayButton } from './bits'
@@ -120,6 +121,7 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
   const w = WORDS.get(ex.word)!
   const first = kanaIn(w.kana)[0]!
   const twin = sizeTwin(w)
+  const songs = songsWithWord(w.kana).slice(0, 2)
   useSayOnce(ex.word)
   return (
     <>
@@ -145,6 +147,12 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
         {twin && (
           <p className="note">
             看清楚字的大小：<span className="kana">{twin.kana}</span> 是{twin.zh}。
+          </p>
+        )}
+        {songs.length > 0 && (
+          <p className="note heard-in">
+            <Icon name="song" />
+            {songs.map((t) => `〈${t.title}〉`).join('')}裡聽得到
           </p>
         )}
         <Next onClick={onNext} />
