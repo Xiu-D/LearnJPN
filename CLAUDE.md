@@ -10,9 +10,11 @@ Teaches Japanese kana to Traditional Chinese readers, as an iPhone app (Capacito
 
 ## How it fits together
 
-- `content/*.json` is the single source for kana, words and song scores. Both the app and the Python tools read it.
+- `content/*.json` is the single source for kana, words and songs. Both the app and the Python tools read it.
 - `src/data/course.ts` turns content into units, one per row and script. A unit is `plain`, `voiced` (か with dots: が, or a circle: ぱ) or `blend` (きゃ: one kana, two letters). `src/lib/lesson.ts` turns a unit and stage, or the due cards, into a list of exercises; `src/ui/Session.tsx` plays that list and records answers.
-- `src/lib/speech.ts` and `ios/App/App/SpeechCheck.swift` are the two halves of speech recognition. Everything else runs unchanged in Safari and in the app.
+- `src/lib/speech.ts` and `ios/App/App/SpeechCheck.swift` are the two halves of speech recognition. Apart from that, the video player and kanji readings, everything runs unchanged in Safari and in the app.
+- Songs: `content/tracks.json` holds the catalogue, `src/ui/songs/` the screens, `src/lib/songs.ts` what they ask. `src/lib/video.ts` plays the official video through YouTube's player: an iframe on the web, `ios/App/App/VideoPlayer.swift` in the app. `src/lib/songs-lyrics.ts` handles lyrics the learner pastes, with kanji readings from `ios/App/App/ReadingPlugin.swift`.
+- Nobody has checked timings for the songs, so none are shipped: the learner's own taps are the timings. Taps and lyrics are kept apart from progress (`src/lib/songs-store.ts`) and are not in the backup file.
 - `src/lib/keep.ts` must restore progress before `store.ts` loads, so `main.tsx` imports the rest of the app late.
 - Generated, never edit by hand: `src/data/*.gen.json`, `src/fonts/*`, `public/audio/**`, `public/*.png`.
 
@@ -21,7 +23,7 @@ Teaches Japanese kana to Traditional Chinese readers, as an iPhone app (Capacito
 | Changed | Run |
 |---|---|
 | a word or kana | `python tools/build_audio.py words` (or `kana`), then fonts; a new letter also needs `tools/build_strokes.py` |
-| a song | `python tools/build_audio.py songs`, then `python tools/check_songs.py`, then fonts |
+| a song in `tracks.json` | `node tools/check_videos.mjs` (needs YouTube; also runs in the simulator job), then `python tools/build_audio.py words`, then fonts |
 | any visible text | `python tools/build_fonts.py <folder>`; each tool's docstring says where its input comes from |
 
 Python packages: `tools/requirements.txt`; also needs ffmpeg.
@@ -35,4 +37,6 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - Recognition hints are all words of the row, never only the expected one.
 - File names in `public/` stay plain ASCII: signing tools on Windows can fail on others.
 - iOS audio: `audioSession` must go back to `playback` after recording, or sound comes from the earpiece.
-- Songs must be original or public domain.
+- **Copyright.** The repository is public. Never put audio, video, cover art or lyric lines (original, romanised or translated) of a song in it, and never download from YouTube. Allowed: title, artist, year, link to the official video, single words and two- or three-word phrases that occur in the song, and our own explanations. A test caps the length of entries.
+- YouTube's rules for its player: visible, at least 200 by 200 px, nothing drawn over it, its controls and logo untouched, paused in the background.
+- YouTube ids: ship only official uploads found by search, with `source` saying where. Embedding can be switched off at any time, so every other step of a song must work without the video.

@@ -1,18 +1,7 @@
-export type Mouth = 'a' | 'i' | 'u' | 'e' | 'o' | 'n' | ''
 export type Mood = 'still' | 'sing' | 'happy' | 'fall'
 
 const DARK = '#3a2420'
 const LINE = { fill: 'none', stroke: DARK, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-const OPEN = { fill: '#9c2f2a', stroke: DARK, strokeWidth: 2 } as const
-const MOUTHS: Record<Mouth, React.ReactNode> = {
-  '': <path d="M100 119v3q-5 6-11 1M100 122q5 6 11 1" {...LINE} />,
-  a: <path d="M88 121h24q0 16-12 16t-12-16z" {...OPEN} />,
-  i: <rect x="86" y="121" width="28" height="7" rx="3.5" {...OPEN} />,
-  u: <ellipse cx="100" cy="126" rx="4.5" ry="4.5" {...OPEN} />,
-  e: <path d="M87 121h26q-3 10-13 10t-13-10z" {...OPEN} />,
-  o: <ellipse cx="100" cy="129" rx="7" ry="8.5" {...OPEN} />,
-  n: <path d="M92 124h16" {...LINE} />,
-}
 const EYES: Record<'open' | 'happy' | 'fall' | 'asleep', React.ReactNode> = {
   open: [67, 133].map((x) => (
     <g key={x}>
@@ -44,7 +33,6 @@ interface Props {
   /** Stages finished, 0 to 3: one more tail each, and gold tips with a bell at the end. */
   stage?: number
   crest?: string
-  mouth?: Mouth
   mood?: Mood
   /** Row not reached yet: grey and asleep. */
   bare?: boolean
@@ -56,7 +44,7 @@ interface Props {
 }
 
 /** The guide. Japanese stories give a fox another tail as it grows wiser. */
-export function Fox({ color = '#d63a24', on = '#fff', stage = 0, crest = '', mouth = '', mood = 'still', bare, growing, face, label }: Props) {
+export function Fox({ color = '#d63a24', on = '#fff', stage = 0, crest = '', mood = 'still', bare, growing, face, label }: Props) {
   const c = bare ? ASLEEP : FUR
   const gold = stage >= 3 && !bare
   const tip = gold ? GOLD : c.pale
@@ -106,7 +94,7 @@ export function Fox({ color = '#d63a24', on = '#fff', stage = 0, crest = '', mou
           </g>
         )}
         <path d="M94 111q6-3.5 12 0q-1 6-6 7q-5-1-6-7z" fill={DARK} />
-        {MOUTHS[mouth]}
+        <path d="M100 119v3q-5 6-11 1M100 122q5 6 11 1" {...LINE} />
         {gold && !face && (
           <g className={growing === 3 ? 'f-grow f-bell' : undefined}>
             <circle cx="100" cy="149" r="8" fill={GOLD} stroke="#b27a00" strokeWidth="1.5" />

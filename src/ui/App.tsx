@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { stopAll, unlock } from '../lib/audio'
 import { applyUpdate } from '../lib/update'
 import { Icon } from './bits'
-import { Chart, Learn, Player, Review, Songs } from './screens'
+import { Chart, Learn, Review } from './screens'
 import { Session, type Plan } from './Session'
+import { SongPage, Songs } from './songs/Songs'
 import { dayNumber, dueCards } from '../lib/srs'
 import { getState, stagesDone, useStore } from '../lib/store'
 
@@ -45,12 +46,12 @@ export function App() {
     setPlan(null)
   }
   if (plan) return <Session plan={plan} onClose={close} />
-  if (song) return <Player id={song} onClose={() => setSong(null)} />
+  if (song) return <SongPage id={song} start={start} onClose={() => setSong(null)} />
   return (
     <div className="app">
       {tab === 'learn' && <Learn start={start} picked={unit} setPicked={setUnit} />}
       {tab === 'chart' && <Chart start={start} />}
-      {tab === 'song' && <Songs onPlay={setSong} />}
+      {tab === 'song' && <Songs onOpen={setSong} />}
       {tab === 'review' && <Review start={start} />}
       <nav className="tabs">
         {TABS.map(([id, name]) => (

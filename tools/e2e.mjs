@@ -13,6 +13,53 @@ const idOf = Object.fromEntries(Object.entries(kana.kana).flatMap(([id, k]) => [
 const EXTRA = Object.fromEntries(['っッ', 'ぁァ', 'ぃィ', 'ぅゥ', 'ぇェ', 'ぉォ'].flatMap((p, i) => [...p].map((c) => [c, ['q', 'xa', 'xi', 'xu', 'xe', 'xo'][i]])))
 const clipId = (w) => w.match(/.[ゃゅょャュョ]?/gu).map((c) => idOf[c] ?? EXTRA[c] ?? 'long').join('-')
 const words = Object.values(read('content/words.json')).flatMap((s) => Object.values(s).flat())
+const { tracks } = read('content/tracks.json')
+
+/**
+ * Stands in for YouTube's IFrame API, which a test must not depend on: an advert of a second, then a song of four
+ * minutes that shows only its clock. `window.yt` tells the test what the app asked for.
+ */
+const YOUTUBE = `
+const yt = (window.yt ??= { asked: [], refuse: 0 })
+window.YT = { Player: class {
+  constructor(spot, o) {
+    yt.asked.push(['open', o.videoId, o.playerVars.playsinline])
+    Object.assign(this, { on: o.events, state: 5, t: 0, rate: 1, advert: 1000, was: performance.now() })
+    this.el = document.createElement('iframe')
+    this.el.srcdoc = '<body style="margin:0;height:100vh;display:grid;place-items:center;background:#223;color:#fff;font:600 28px system-ui">player'
+    spot.replaceWith(this.el)
+    this.timer = setInterval(() => this.tick(), 50)
+    setTimeout(() => yt.refuse ? this.on.onError({ data: yt.refuse }) : this.on.onReady({ target: this }), 100)
+    yt.player = this
+  }
+  tick() {
+    const now = performance.now(), gone = now - this.was
+    this.was = now
+    if (this.state !== 1) return
+    if (this.advert > 0) this.advert -= gone
+    else this.t += (gone / 1000) * this.rate
+    if (this.t >= 240) this.state = 0
+  }
+  playVideo() { yt.asked.push(['play']); if (!yt.blocked) this.state = 1 }
+  pauseVideo() { yt.asked.push(['pause']); if (this.state === 1) this.state = 2 }
+  seekTo(t) { yt.asked.push(['seek', Math.round(t * 10) / 10]); this.t = t; if (this.state === 0) this.state = 1 }
+  setPlaybackRate(r) { yt.asked.push(['rate', r]); this.rate = r }
+  getCurrentTime() { return this.t }
+  getPlayerState() { return this.state }
+  getPlaybackRate() { return this.rate }
+  getDuration() { return this.state === 5 ? 0 : 240 }
+  destroy() { clearInterval(this.timer); this.el.remove() }
+} }
+window.onYouTubeIframeAPIReady()`
+/** Our own lines, not from any song. */
+const LINES = `朝の海を見ている
+早晨看著海
+猫が静かに眠っている
+貓靜靜地睡著
+新しい町で友達を待つ
+在新的城鎮等朋友
+夏の雨はすぐに止む
+夏天的雨很快就停`
 
 // PORT lets several copies of the project be tested at once.
 const port = Number(process.env.PORT ?? 4199)
@@ -28,14 +75,14 @@ async function open(name, options = {}, state, init, arg) {
   if (init) await ctx.addInitScript(init, arg)
   const page = await ctx.newPage()
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && problems.push(`${name}: ${m.text()}`))
+  page.on('console', (m) => m.type() === 'error' && !m.location().url.startsWith('https://www.youtube.com/') && problems.push(`${name}: ${m.text()}`))
   page.setDefaultTimeout(8000)
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
-    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.lyrics *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
     check(!cut.length, `${name}/${n}: off screen: ${cut}`)
     if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` })
   }
@@ -69,7 +116,7 @@ async function play(page, shot, wrongAt = -1) {
     }
     const press = (t) => page.locator('.exercise').getByRole('button', { name: t, exact: true }).click()
     const key = (k) => page.locator(`.panel [data-key="${k}"]:not([disabled])`).first().click()
-    if (['song', 'meet', 'rule', 'word'].includes(ex.t)) await press('繼續')
+    if (['meet', 'rule', 'word'].includes(ex.t)) await press('繼續')
     else if (ex.t === 'speak') {
       await page.beforeSpeak?.(ex)
       await page.locator('.exercise').getByRole('button', { name: /^(錄音|重錄)$/ }).click()
@@ -106,6 +153,214 @@ async function play(page, shot, wrongAt = -1) {
   }
   await page.waitForTimeout(1500)
   return n
+}
+
+async function song(name, track, options) {
+  const done = { 'h-a': 3, 'h-k': 3, 'h-s': 3, 'h-t': 3 }
+  const cards = Object.fromEntries(kana.rows.slice(0, 4).flatMap((r) => r.kana.map((k) => [`${kana.kana[k].h}:read`, { box: 3, due: 99999 }])))
+  const { ctx, page, shot } = await open(name, options, { done, cards })
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: YOUTUBE }))
+  const button = (n, exact = true) => page.getByRole('button', { name: n, exact })
+  const saved = () => page.evaluate((id) => ({ ...JSON.parse(localStorage.learnjpn).songs?.[id], ...JSON.parse(localStorage['learnjpn-songs'] ?? '{"songs":{}}').songs[id] }), track.id)
+  const asked = (what) => page.evaluate((what) => window.yt.asked.filter((a) => a[0] === what), what)
+  const step = (s) => page.locator(`[data-step=${s}]`).click()
+  const back = () => button(`回到${track.title}`).click()
+  const rest = (ms) => page.waitForTimeout(ms)
+  await button('歌曲').click()
+  await rest(150)
+  await shot('list')
+  await page.locator(`[data-song=${track.id}]`).click()
+  await rest(150)
+  await shot('home')
+
+  // The title, piece by piece, then put together again.
+  await step('title')
+  await rest(200)
+  await shot('title')
+  for (let i = 1; i < track.parts.length; i++) await button('下一塊').click()
+  await button(`看懂「${track.grammar.point}」`).click()
+  await rest(150)
+  await shot('grammar')
+  await button('把歌名拼回來').click()
+  await rest(150)
+  await shot('build')
+  for (const c of await page.evaluate(() => [...document.querySelectorAll('.sg-tiles .tile')].map((b) => b.dataset.key).join('\n')).then((all) => order(track, all.split('\n')))) await page.locator(`.sg-tiles [data-key="${c}"]:not([disabled])`).first().click()
+  await rest(300)
+  await shot('built')
+  await button('完成').click()
+  check((await saved()).title === true, `${name}: title step saved`)
+
+  // Which kana are known, and a lesson with the missing ones that comes back here.
+  await step('words')
+  await shot('words')
+  await button(/^先學/, false).click()
+  await page.locator('.exercise').first().waitFor()
+  await button('離開').click()
+  await page.locator('.sg-home').waitFor()
+
+  // Catch words while the song plays. Taps during the advert must not count.
+  await step('catch')
+  await page.waitForFunction(() => window.yt?.player?.state === 5)
+  await rest(300)
+  await shot('ready')
+  const card = (w) => page.locator(`.sg-card[data-key="${w[0]}"]`)
+  await card(track.words[0]).click()
+  await page.evaluate(() => (window.yt.player.state = 1))
+  await rest(300)
+  await card(track.words[0]).click()
+  check(!(await page.locator('.sg-card.caught').count()), `${name}: a tap before the song starts does not count`)
+  await page.waitForFunction(() => window.yt.player.t > 0.6)
+  const clock = () => page.evaluate(() => window.yt.player.t)
+  const when = []
+  for (const [i, w] of track.words.slice(0, 8).entries()) {
+    await page.evaluate((t) => (window.yt.player.t = t), 12 + i * 17)
+    await rest(480)
+    const before = await clock()
+    await card(w).click()
+    when.push([before, await clock()])
+    if (i === 3) await rest(400), await shot('catch')
+    // A finished hand makes room for the next one.
+    if (i === 5) await rest(200)
+  }
+  await button('看結果').click()
+  await rest(400)
+  await shot('caught')
+  const { taps, last, best } = await saved()
+  check(last === 8 && best === 8 && Object.keys(taps).length === 8, `${name}: caught words saved: ${JSON.stringify({ taps, last, best })}`)
+  check(track.words.slice(0, 8).every((w, i) => taps[w[0]] > when[i][0] - 0.4 && taps[w[0]] < when[i][1] + 0.3), `${name}: tap times: ${JSON.stringify({ taps, when })}`)
+  // One word's moment plays from a little before the tap, again and again, and slower.
+  await page.evaluate(() => (window.yt.asked.length = 0))
+  await page.locator('.sg-line').nth(2).click()
+  await button('放慢').click()
+  await rest(9000)
+  await shot('replay')
+  const jumps = await asked('seek')
+  const from = Math.round((taps[track.words[2][0]] - 2.2) * 10) / 10
+  check(jumps.length >= 2 && jumps.every((j) => j[1] === from), `${name}: loops from ${from}: ${JSON.stringify(jumps)}`)
+  check((await asked('rate')).at(-1)[1] === 0.75, `${name}: 0.75 speed`)
+  await button(/^再聽一次/, false).click()
+  await rest(300)
+  check((await asked('rate')).at(-1)[1] === 1, `${name}: a new round is at full speed`)
+  await back()
+
+  // The quiz, with one mistake.
+  await step('quiz')
+  const kinds = new Set()
+  for (let i = 0; await page.locator('[data-q]').count(); i++) {
+    const at = await page.locator('.sg-count').innerText()
+    const q = JSON.parse(await page.locator('[data-q]').getAttribute('data-q'))
+    if (!kinds.has(q.t)) kinds.add(q.t), await rest(150), await shot(`quiz-${q.t}`)
+    const wrong = i === 1 && q.t !== 'spell'
+    if (q.t === 'spell') for (const c of q.answer) await page.locator(`.sg-tiles [data-key="${c}"]:not([disabled])`).first().click()
+    else if (wrong) await page.locator(`.option:not([data-key="${q.word}"])`).first().click()
+    else await page.locator(`.option[data-key="${q.word}"]`).click()
+    await page.locator('.sg-verdict').waitFor()
+    check((await page.locator('.sg-verdict.right').count()) === (wrong ? 0 : 1), `${name}: ${JSON.stringify(q)} judged ${wrong ? 'right' : 'wrong'}`)
+    if (wrong) await shot('quiz-mistake')
+    await button('繼續').click({ timeout: 900 }).catch(() => {})
+    await page.waitForFunction((at) => document.querySelector('.sg-score') || document.querySelector('.sg-count')?.innerText !== at, at)
+  }
+  await rest(300)
+  await shot('quiz-end')
+  check((await saved()).quiz >= 90, `${name}: quiz saved`)
+  await back()
+
+  // Line by line, with the learner's own lyrics.
+  await step('lyrics')
+  await shot('paste-empty')
+  await page.getByLabel('歌詞').fill(LINES)
+  await shot('paste')
+  await button('開始練習').click()
+  await page.waitForFunction(() => window.yt.player.state === 5)
+  await page.evaluate(() => Object.assign(window.yt.player, { state: 1, advert: 0, t: 20 }))
+  await rest(700)
+  await shot('mark')
+  for (let i = 0; i < 4; i++) await button('唱到這句就按').click(), await rest(700), await page.evaluate(() => (window.yt.player.t += 2.5)), await rest(450)
+  await button('開始逐句練習').click()
+  const { marks } = await saved()
+  check(marks.length === 4 && marks.every((m, i) => m > (marks[i - 1] ?? 19)), `${name}: marks ${marks}`)
+  await rest(200)
+  await button('反覆播放這一句').click()
+  await rest(900)
+  await shot('line')
+  await button('填空').click()
+  await rest(200)
+  await shot('fill')
+  for (let i = 0; i < 6 && (await page.locator('.sg-gap').count()); i++) {
+    const left = await page.locator('.sg-gap').count()
+    for (const b of await page.locator('.sg-picks button').all()) if ((await page.locator('.sg-gap').count()) === left) await b.click()
+  }
+  check(!(await page.locator('.sg-gap').count()), `${name}: gaps can be filled`)
+  await button('下一句').click()
+  await button('排順序').click()
+  await rest(200)
+  for (let i = 0; i < 40 && (await page.locator('.sg-picks button:not([disabled])').count()) > 1; i++) await page.locator('.sg-picks button:not([disabled])').nth(i % 3 % (await page.locator('.sg-picks button:not([disabled])').count())).click()
+  await shot('order')
+  await back()
+  await rest(150)
+  await shot('home-after')
+  // iOS starts a video on the web only by a tap on the player itself.
+  await step('replay')
+  await page.waitForFunction(() => window.yt.player.state === 5)
+  await page.evaluate(() => (window.yt.blocked = true))
+  await page.locator('.sg-line').nth(1).click()
+  await page.getByText('按一下影片的播放鍵').waitFor()
+  await shot('nudge')
+  await page.evaluate(() => Object.assign(window.yt.player, { state: 1, advert: 0, t: 0 }))
+  await page.waitForFunction(() => window.yt.player.t > 20)
+  await page.reload()
+  check((await saved()).text === LINES, `${name}: lyrics stay on the phone`)
+  await button('歌曲').click()
+  await rest(150)
+  await shot('list-after')
+  await ctx.close()
+}
+/** The order in which mixed tiles spell the title. */
+const order = (track, mixed) => {
+  const find = (left, rest) => (!rest.length ? (left ? null : []) : rest.map((t, i) => (left.startsWith(t) ? ((r) => r && [t, ...r])(find(left.slice(t.length), rest.toSpliced(i, 1))) : null)).find(Boolean) ?? null)
+  return find(track.parts.map((p) => p[0]).join(''), mixed) ?? find(track.read, mixed)
+}
+/** No connection, and a video that may not play here: the rest of the song must still work. */
+async function noVideo() {
+  const { ctx, page, shot } = await open('songs-novideo', { viewport: { width: 375, height: 553 } }, {})
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.abort())
+  await page.getByRole('button', { name: '歌曲' }).click()
+  await page.locator('[data-song=lemon]').click()
+  await page.locator('[data-step=catch]').click()
+  await page.getByText('影片沒有載入').waitFor()
+  await shot('offline')
+  await page.unroute('https://www.youtube.com/iframe_api')
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: YOUTUBE.replace('refuse: 0', 'refuse: 150') }))
+  await page.getByRole('button', { name: '再試一次' }).click()
+  await page.getByText('不能在這裡播放').waitFor()
+  await shot('refused')
+  const link = page.getByRole('link', { name: '在 YouTube 打開' })
+  check((await link.getAttribute('href')) === `https://www.youtube.com/watch?v=${tracks.find((t) => t.id === 'lemon').video}`, 'songs: link to YouTube')
+  await page.evaluate(() => (window.yt.refuse = 0))
+  await page.getByRole('button', { name: '再試一次' }).click()
+  await page.waitForFunction(() => window.yt.player?.state === 5)
+  await ctx.close()
+}
+/** ALL=1: a picture of every song's own page. */
+async function allSongs() {
+  for (const t of tracks) {
+    const { ctx, page, shot } = await open('all', { viewport: { width: 375, height: 667 } }, {})
+    await page.getByRole('button', { name: '歌曲' }).click()
+    await page.locator(`[data-song=${t.id}]`).click()
+    await page.waitForTimeout(150)
+    await shot(t.id)
+    await page.locator('[data-step=title]').click()
+    await page.waitForTimeout(150)
+    await shot(`${t.id}-title`)
+    for (let i = 1; i < t.parts.length; i++) await page.getByRole('button', { name: '下一塊' }).click()
+    await page.getByRole('button', { name: /^看懂/ }).click()
+    await page.waitForTimeout(150)
+    await shot(`${t.id}-grammar`)
+    await page.getByRole('button', { name: '把歌名拼回來' }).click()
+    await page.waitForTimeout(150)
+    await shot(`${t.id}-build`)
+    await ctx.close()
+  }
 }
 
 const jobs = {
@@ -167,18 +422,99 @@ const jobs = {
     await page.getByRole('button', { name: '完成' }).click()
     await ctx.close()
   },
+  /** Every step of one song, with a stand-in for YouTube's player. */
   async songs() {
-    const { ctx, page, shot } = await open('songs', {}, {})
+    const [small, normal, large] = [{ width: 375, height: 553 }, { width: 390, height: 664 }, { width: 440, height: 956 }]
+    await Promise.all(
+      [
+        ['songs', 'gurenge', { viewport: normal }],
+        ['songs-dark', 'idol', { viewport: normal, colorScheme: 'dark' }],
+        ['songs-small', 'bluebird', { viewport: small }],
+        ['songs-small-dark', 'himawari', { viewport: small, colorScheme: 'dark' }],
+        ['songs-large', 'unravel', { viewport: large }],
+      ].map(([name, id, o]) => song(name, tracks.find((t) => t.id === id), o)),
+    )
+    await noVideo()
+    if (process.env.ALL) await allSongs()
+  },
+  /** The song screens in the iPhone app, with stand-ins for VideoPlayer.swift and ReadingPlugin.swift. */
+  async nativeSongs() {
+    const { ctx, page, shot } = await open('native-songs', {}, {}, () => {
+      window.webkit = { messageHandlers: { bridge: {} } }
+      const methods = (...m) => [...m.map((name) => ({ name, rtype: 'promise' })), { name: 'addListener' }, { name: 'removeListener' }]
+      const app = (window.app = { orders: [], player: null, ears: new Map() })
+      const tell = (news) => app.ears.forEach((f) => f(news))
+      const READ = { 朝: 'あさ', 海: 'うみ', 見: 'み' }
+      window.Capacitor = {
+        PluginHeaders: [{ name: 'VideoPlayer', methods: methods('open', 'place', 'run', 'close') }, { name: 'Readings', methods: methods('split') }, { name: 'Preferences', methods: methods('get', 'set') }],
+        async nativeCallback(plugin, method, o, f) {
+          if (method === 'removeListener') return void app.ears.delete(o.callbackId)
+          app.ears.set(`${app.ears.size}`, f)
+          return `${app.ears.size - 1}`
+        },
+        async nativePromise(plugin, method, o) {
+          if (plugin === 'Preferences') return method === 'get' ? { value: sessionStorage.getItem(o.key) } : sessionStorage.setItem(o.key, o.value)
+          if (plugin === 'Readings') return { lines: o.lines.map((l) => [...l].map((text) => ({ text, read: READ[text] ?? '' }))) }
+          app.orders.push([method, o])
+          const shut = () => (clearInterval(app.player?.timer), app.player?.el.remove(), (app.player = null))
+          if (method === 'close') shut()
+          if (method === 'open') {
+            shut()
+            const el = document.documentElement.appendChild(document.createElement('div'))
+            const p = (app.player = { el, turn: o.turn, state: 5, time: 0, rate: 1 })
+            setTimeout(() => tell({ turn: o.turn, ready: true }), 100)
+            // A late message of the player before this one.
+            tell({ turn: o.turn - 1, error: 150 })
+            p.timer = setInterval(() => {
+              if (p.state === 1) p.time += 0.25 * p.rate
+              tell({ turn: o.turn, state: p.state, time: p.time, rate: p.rate, length: 240 })
+            }, 250)
+          }
+          if (method === 'open' || method === 'place') app.player.el.style = `position:fixed;left:${o.x}px;top:${o.y}px;width:${o.width}px;height:${o.height}px;background:#223;pointer-events:none`
+          if (method === 'run' && app.player) {
+            if (o.what === 'play') app.player.state = 1
+            if (o.what === 'pause') app.player.state = 2
+            if (o.what === 'seek') app.player.time = o.value
+            if (o.what === 'rate') app.player.rate = o.value
+          }
+        },
+      }
+    })
+    const last = () => page.evaluate(() => app.orders.at(-1))
     await page.getByRole('button', { name: '歌曲' }).click()
-    await shot('list')
-    for (const [i, name] of ['五十音之歌', '濁音之歌', '拗音之歌', '蝴蝶', '櫻花櫻花'].entries()) {
-      await page.getByRole('button', { name: new RegExp(name) }).click()
-      await page.locator('.lyrics .hit').first().waitFor({ timeout: 9000 })
-      await page.waitForTimeout(700)
-      await shot(`player${i}`)
-      await page.getByRole('button', { name: '暫停' }).click()
-      await page.getByRole('button', { name: '關閉' }).click()
-    }
+    await page.locator('[data-song=ao]').click()
+    await page.locator('[data-step=catch]').click()
+    await page.getByText('按影片的播放鍵').waitFor()
+    const [open1] = await page.evaluate(() => app.orders.filter((o) => o[0] === 'open').map((o) => o[1]))
+    const box = await page.locator('.sg-screen').boundingBox()
+    check(['x', 'y', 'width', 'height'].every((k) => Math.abs(box[k] - open1[k]) < 1) && box.height >= 200, `native: player at ${JSON.stringify(open1)}, room at ${JSON.stringify(box)}`)
+    await page.setViewportSize({ width: 430, height: 800 })
+    await page.waitForTimeout(300)
+    const wide = await page.locator('.sg-screen').boundingBox()
+    check((await last())[0] === 'place' && Math.abs((await last())[1].width - wide.width) < 1, 'native: the player follows the layout')
+    await page.evaluate(() => (app.player.state = 1))
+    await page.waitForTimeout(1200)
+    await page.locator('.sg-card').first().click()
+    check(await page.locator('.sg-card.caught').count(), 'native: a word can be caught')
+    await shot('catch')
+    await page.getByRole('button', { name: '看結果' }).click()
+    await page.locator('.sg-line').first().click()
+    await page.getByRole('button', { name: '放慢' }).click()
+    await page.waitForTimeout(500)
+    check(await page.evaluate(() => app.player.state === 1 && app.player.rate === 0.75), 'native: replays slowly')
+    await page.getByRole('button', { name: '回到青のすみか' }).click()
+    check(await page.evaluate(() => app.player === null && app.ears.size === 0), 'native: nothing left of the player')
+    await page.locator('[data-step=lyrics]').click()
+    await page.getByLabel('歌詞').fill(`[00:10]${LINES.split('\n')[0]}\n[00:15]猫が眠る`)
+    await page.getByRole('button', { name: '開始練習' }).click()
+    await page.locator('.sg-lyric rt').first().waitFor()
+    check((await page.locator('.sg-lyric rt').allInnerTexts()).join() === 'あさ,うみ,み', 'native: readings over kanji')
+    await shot('line')
+    const copy = await page.evaluate(() => sessionStorage['learnjpn-songs'] === localStorage['learnjpn-songs'])
+    check(copy, 'native: lyrics are kept twice')
+    await page.evaluate(() => app.ears.forEach((f) => f({ turn: app.player.turn, error: 5 })))
+    await page.getByText('播放器出了問題').waitFor()
+    check(await page.evaluate(() => app.player === null), 'native: a failed player does not cover the message')
     await ctx.close()
   },
   async offline() {
@@ -190,7 +526,6 @@ const jobs = {
     const missing = await page.evaluate(async (list) => (await Promise.all(list.map((p) => fetch(`audio/${p}`).then((r) => !r.ok, () => true).then((bad) => bad && p)))).filter(Boolean), [
       ...Object.keys(kana.kana).map((id) => `kana/${id}.mp3`),
       ...words.map((w) => `words/${clipId(w[0])}.mp3`),
-      ...Object.keys(read('content/songs.json')).flatMap((s) => [`songs/${s}-voice.mp3`, `songs/${s}-band.mp3`]),
     ])
     check(!missing.length, `not available offline: ${missing}`)
     await ctx.close()

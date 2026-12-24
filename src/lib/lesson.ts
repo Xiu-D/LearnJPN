@@ -5,7 +5,6 @@ import type { Level } from './stroke'
 export type ChoiceMode = 'kana-romaji' | 'romaji-kana' | 'sound-kana' | 'word-picture' | 'sound-picture'
 
 export type Exercise =
-  | { t: 'song'; row: string }
   | { t: 'meet'; ch: string }
   /** Kana that follow one rule, shown together: か行 with dots, or き with each small letter. */
   | { t: 'rule'; list: string[] }
@@ -98,7 +97,7 @@ export function buildLesson(unit: Unit, stage: Stage, seen: Record<string, numbe
     const size = unit.kind === 'voiced' ? 5 : 3
     const groups = Array.from({ length: row.length / size }, (_, i) => row.slice(i * size, (i + 1) * size))
     if (stage === 0) {
-      const out: Exercise[] = [{ t: 'song', row: unit.row }]
+      const out: Exercise[] = []
       const bases = [...new Set(unit.kana.map((k) => k.from!))]
       for (const ch of shuffle(bases, rng).slice(0, 2)) out.push(choice('romaji-kana', ch, options(ch, older.filter((c) => c.length === 1), 4, rng)))
       const met = [...older]
@@ -124,7 +123,7 @@ export function buildLesson(unit: Unit, stage: Stage, seen: Record<string, numbe
   }
 
   if (stage === 0) {
-    const out: Exercise[] = [{ t: 'song', row: unit.row }]
+    const out: Exercise[] = []
     const met = [...older]
     // Open with a little recall of earlier rows, weakest first, before anything new.
     const box = (c: string) => cards[cardId(c, 'read')]?.box ?? 0

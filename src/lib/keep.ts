@@ -3,20 +3,23 @@ import { Preferences } from '@capacitor/preferences'
 
 /** Where progress is stored. */
 export const KEY = 'learnjpn'
+/** Pasted lyrics and the moments tapped in songs. Apart, because they are large and are not part of a backup file. */
+export const SONG_KEY = 'learnjpn-songs'
 const native = Capacitor.isNativePlatform()
 
 /** iOS may clear an app's web storage when space runs low, so the iPhone app keeps a second copy. */
-export function keepCopy(progress: string) {
-  if (native) void Preferences.set({ key: KEY, value: progress }).catch(() => {})
+export function keepCopy(value: string, key = KEY) {
+  if (native) void Preferences.set({ key, value }).catch(() => {})
 }
 
-/** Brings the copy back when web storage is empty. Must finish before store.ts loads. */
+/** Brings the copies back when web storage is empty. Must finish before the stores load. */
 export async function restoreCopy() {
   if (!native) return
-  try {
-    const { value } = await Preferences.get({ key: KEY })
-    if (value && !localStorage.getItem(KEY)) localStorage.setItem(KEY, value)
-  } catch {
-    // The copy is only a safety net.
-  }
+  for (const key of [KEY, SONG_KEY])
+    try {
+      const { value } = await Preferences.get({ key })
+      if (value && !localStorage.getItem(key)) localStorage.setItem(key, value)
+    } catch {
+      // The copy is only a safety net.
+    }
 }

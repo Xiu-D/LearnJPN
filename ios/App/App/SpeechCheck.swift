@@ -1,10 +1,13 @@
 import Capacitor
 import Speech
 
-/// The app's page inside a native shell, with one addition: Japanese speech recognition.
+/// The app's page inside a native shell, with what the page cannot do by itself: Japanese speech recognition,
+/// the readings of kanji, and YouTube's player.
 class PageViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SpeechCheckPlugin())
+        bridge?.registerPluginInstance(ReadingPlugin())
+        bridge?.registerPluginInstance(VideoPlayerPlugin())
     }
 }
 

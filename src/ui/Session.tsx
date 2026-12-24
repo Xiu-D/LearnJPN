@@ -5,7 +5,7 @@ import { again, cardFor, colorsOf, type Exercise } from '../lib/lesson'
 import { answered, answeredKana, finish, getState, sawWord, stagesDone } from '../lib/store'
 import { Icon } from './bits'
 import { Fox } from './Fox'
-import { Choice, Karuta, Meet, Order, Rule, SongIntro, Speak, WordCard, Write } from './exercises'
+import { Choice, Karuta, Meet, Order, Rule, Speak, WordCard, Write } from './exercises'
 
 export interface Plan {
   title: string
@@ -82,7 +82,6 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
       </header>
       {/* data-ex lets tools/e2e.mjs know the right answer. */}
       <div className="exercise" key={at} data-ex={JSON.stringify(ex)}>
-        {ex.t === 'song' && <SongIntro ex={ex} unit={unit} {...props} />}
         {ex.t === 'meet' && <Meet ex={ex} {...props} />}
         {ex.t === 'rule' && <Rule ex={ex} {...props} />}
         {ex.t === 'word' && <WordCard ex={ex} {...props} />}

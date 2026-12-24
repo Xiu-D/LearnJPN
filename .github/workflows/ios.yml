@@ -61,6 +61,8 @@ jobs:
             sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out small.jpg >/dev/null
             base64 -b 160 -i small.jpg | sed "s/^/JPG $(basename "$f" .png) /"
           done
+      - run: node tools/check_videos.mjs
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:

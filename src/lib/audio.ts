@@ -1,35 +1,5 @@
-import songFile from '../data/songs.gen.json'
 import { KANA, WORDS, clipId, toKatakana } from '../data/course'
 import { getState } from './store'
-
-export interface Note {
-  /** Lyric. */
-  x: string
-  /** Vowel, for the singer's mouth. */
-  v: string
-  m: number
-  s: number
-  e: number
-}
-export interface SongLine {
-  row?: string
-  zh?: string
-  start: number
-  end: number
-  notes: Note[]
-}
-export interface Song {
-  title: string
-  zh: string
-  credit: string
-  beat: number
-  intro: number
-  length: number
-  lines: SongLine[]
-}
-export const SONGS = songFile as Record<string, Song>
-/** The song that sings this row. */
-export const songWith = (row: string) => Object.keys(SONGS).find((id) => SONGS[id]!.lines.some((l) => l.row === row))!
 
 type SessionType = 'playback' | 'play-and-record'
 /** iOS mutes Web Audio with the ring switch, and routes it to the earpiece after recording, unless told otherwise. */
@@ -63,7 +33,7 @@ export function load(path: string): Promise<AudioBuffer> {
     })
     b.catch(() => buffers.delete(path))
     buffers.set(path, b)
-    // Songs are large once decoded; keep the cache small.
+    // Decoded sound is large; keep the cache small.
     if (buffers.size > 60) buffers.delete(buffers.keys().next().value!)
   }
   return b
@@ -154,7 +124,7 @@ export async function say(text: string, source = getState().voice): Promise<void
 }
 
 /** Small wooden and koto-like cues, made on the spot. */
-export function cue(kind: 'right' | 'wrong' | 'tap' | 'done') {
+export function cue(kind: 'right' | 'wrong' | 'tap' | 'done', _streak = 0) {
   const c = context()
   const tone = (f: number, at: number, len: number, vol: number, type: OscillatorType = 'triangle') => {
     const o = c.createOscillator()

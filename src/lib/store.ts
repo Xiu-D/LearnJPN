@@ -1,7 +1,19 @@
 import { useSyncExternalStore } from 'react'
 import { KANA, UNITS, type Unit } from '../data/course'
 import { KEY, keepCopy } from './keep'
+import { clearTaps, isRecord } from './songs-store'
 import { SKILLS, cardId, dayNumber, grade, type Cards, type Skill } from './srs'
+
+/** What was done with one song. Tap times and lyrics are in songs-store.ts. */
+export interface SongProgress {
+  /** The title was taken apart. */
+  title: boolean
+  /** Words caught in the last round, and in the best one. */
+  last: number
+  best: number
+  /** Best quiz result, in percent. */
+  quiz: number
+}
 
 export interface State {
   v: 1
@@ -12,18 +24,18 @@ export interface State {
   words: Record<string, number>
   /** Answers given per local day number. */
   days: Record<string, number>
+  songs: Record<string, SongProgress>
   voice: 'phone' | 'app'
   openAll: boolean
   hideInstall: boolean
 }
 
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, voice: 'phone', openAll: false, hideInstall: false })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, songs: {}, voice: 'phone', openAll: false, hideInstall: false })
 
 const isCard = (id: string) => {
   const [ch, skill] = id.split(':')
   return KANA.has(ch!) && (SKILLS as string[]).includes(skill!)
 }
-const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 /** Reads saved or imported data; null when it is not ours. */
 export function parse(text: string | null): State | null {
@@ -37,7 +49,11 @@ export function parse(text: string | null): State | null {
         isCard(id) && isRecord(c) && Number.isInteger(c.box) && Number.isInteger(c.due) ? [[id, { box: Math.min(6, Math.max(0, c.box as number)), due: c.due as number }]] : [],
       ),
     )
-    return { ...fresh(), done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice: raw.voice === 'app' ? 'app' : 'phone', openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
+    const count = (x: unknown, most: number) => (Number.isFinite(x) ? Math.min(most, Math.max(0, Math.round(x as number))) : 0)
+    const songs = Object.fromEntries(
+      Object.entries(isRecord(raw.songs) ? raw.songs : {}).flatMap(([id, p]) => (isRecord(p) ? [[id, { title: p.title === true, last: count(p.last, 99), best: count(p.best, 99), quiz: count(p.quiz, 100) }]] : [])),
+    )
+    return { ...fresh(), songs, done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice: raw.voice === 'app' ? 'app' : 'phone', openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
   } catch {
     return null
   }
@@ -67,7 +83,8 @@ export function setState(change: Partial<State> | ((s: State) => Partial<State>)
   listeners.forEach((f) => f())
 }
 export const useStore = () => useSyncExternalStore((f) => (listeners.add(f), () => listeners.delete(f)), getState)
-export const reset = () => setState(fresh())
+/** Lyrics stay: the learner put them there, and each can be deleted in its song. */
+export const reset = () => (clearTaps(), setState(fresh()))
 
 /** Records one answer; `card` is null for exercises that grade nothing. */
 export function answered(card: string | null, ok: boolean) {
@@ -80,6 +97,13 @@ export function answered(card: string | null, ok: boolean) {
 export const answeredKana = (ch: string, skill: Skill, ok: boolean) => answered(cardId(ch, skill), ok)
 export const sawWord = (w: string) => setState((s) => ({ words: { ...s.words, [w]: (s.words[w] ?? 0) + 1 } }))
 export const finish = (unit: string, stage: number) => setState((s) => ({ done: { ...s.done, [unit]: Math.max(s.done[unit] ?? 0, stage + 1) } }))
+
+export const NO_SONG: SongProgress = { title: false, last: 0, best: 0, quiz: 0 }
+export const songDone = (id: string, change: (p: SongProgress) => Partial<SongProgress>) =>
+  setState((s) => {
+    const now = s.songs[id] ?? NO_SONG
+    return { songs: { ...s.songs, [id]: { ...now, ...change(now) } } }
+  })
 
 export const stagesDone = (s: State, u: Unit) => Math.min(3, s.done[u.id] ?? 0)
 /** A row opens once the one before it has been met and written. After plain hiragana, both its dots and katakana open. */
