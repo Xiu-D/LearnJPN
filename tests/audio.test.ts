@@ -127,6 +127,20 @@ describe('effects', () => {
     await flush()
     expect(now().played.map((p) => p.path)).toEqual(['kana/a.mp3'])
   })
+  it('asks the phone to say what has no clip', async () => {
+    const a = await audio()
+    const spoken: string[] = []
+    const speechSynthesis = { cancel() {}, getVoices: () => [{ lang: 'ja-JP', name: 'Kyoko', voiceURI: '', localService: true }], speak: (u: { text: string; onstart(): void; onend(): void }) => (spoken.push(u.text), u.onstart(), u.onend()) }
+    vi.stubGlobal('window', { speechSynthesis })
+    vi.stubGlobal('speechSynthesis', speechSynthesis)
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(readonly text: string) {} })
+    vi.stubGlobal('fetch', async () => ({ status: 404 }))
+    void a.say('ねこがいる')
+    void a.say('ねこがいます')
+    await flush()
+    // The first was cut short by the second.
+    expect(spoken).toEqual(['ねこがいます'])
+  })
   it('lets a lesson go on when the clock dies in the middle of a word', async () => {
     const a = await audio()
     const done = vi.fn()

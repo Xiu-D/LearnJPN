@@ -175,19 +175,22 @@ def filled(db):
     return np.minimum(np.maximum.accumulate(db), np.maximum.accumulate(db[::-1])[::-1])
 
 
+def tone(x):
+    """Pitch in semitones from its middle, in steps of 5 ms, 0 where there is none."""
+    f0, _ = pw.harvest(x, SR, f0_floor=90, f0_ceil=550, frame_period=5)
+    middle = np.median(f0[f0 > 0]) if (f0 > 0).any() else 1
+    return 12 * np.log2(np.where(f0 > 0, f0, middle) / middle)
+
+
 def flaws(x):
     """How far a held kana is from one steady sound; 0 is perfect. The engine is not used to holding a vowel:
     it may stop and start again half way, creak at the end or be over too soon."""
     db, a, b = vowel(x)
     held = db[a:b]
-    f0, _ = pw.harvest(x, SR, f0_floor=90, f0_ceil=550, frame_period=5)
-    f0 = f0[a:b][f0[a:b] > 0]
-    if len(f0) < 30:
-        return 99
-    tone = 12 * np.log2(f0 / np.median(f0))
-    third = len(held) // 3
-    return (max(filled(held) - held) + 40 * np.mean(np.abs(tone) > 4) + 60 * max(0, 0.27 - len(held) * 0.005)
-            + max(0, held[:third].mean() - held[-third:].mean() - 6) / 2 + max(0, np.ptp(np.percentile(tone, [8, 92])) - 3) / 2)
+    pitch = tone(x)[a:b]
+    third = max(1, len(held) // 3)
+    return (max(filled(held) - held) + 40 * np.mean(np.abs(pitch) > 4) + 60 * max(0, 0.27 - len(held) * 0.005)
+            + max(0, held[:third].mean() - held[-third:].mean() - 6) / 2 + max(0, np.ptp(np.percentile(pitch, [8, 92])) - 3) / 2)
 
 
 # Beats sharing the vowel, its seconds, and how much below PITCH; what worked most often comes first.
@@ -215,6 +218,12 @@ def say_kana(kana):
     lift[a:b] = np.minimum(6, filled(db[a:b]) - db[a:b])
     lift = np.convolve(lift, np.hanning(9) / np.hanning(9).sum(), "same")
     x *= 10 ** (np.interp(np.arange(len(x)) / STEP - 0.5, np.arange(len(lift)), lift) / 20)
+    # Fade out before the last bit when the voice sinks into a creak there.
+    late = a + (b - a) * 3 // 4
+    creak = np.flatnonzero(np.abs(tone(x)[late:b]) > 4)
+    if len(creak):
+        at = (late + creak[0]) * STEP
+        x[at:] *= np.clip(1 - np.arange(len(x) - at) / (0.03 * SR), 0, 1)
     x = np.concatenate([np.zeros(SR // 10), x])
     if sound[0] in "ガギグゲゴザジズゼゾダデドバビブベボ":
         env = steps(x)

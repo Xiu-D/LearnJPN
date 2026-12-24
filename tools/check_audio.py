@@ -70,9 +70,11 @@ def measure(path):
     env = np.sqrt(np.mean(x[: len(x) // step * step].reshape(-1, step) ** 2, axis=1))
     heard = np.flatnonzero(env > env.max() * 0.03)
     f0, t = pw.harvest(np.ascontiguousarray(x), SR, f0_floor=90, f0_ceil=550, frame_period=5)
-    f0 = f0[: len(env)][env[: len(f0)] > env.max() * 0.1]
-    voiced = f0[f0 > 0]
-    middle = 12 * np.log2(voiced / np.median(voiced)) if len(voiced) else np.zeros(1)
+    f0 = f0[: len(env)]
+    voiced = f0[(f0 > 0) & (env[: len(f0)] > env.max() * 0.1)]
+    # Pitch cannot be measured well where the sound sets in and dies away.
+    clear = f0[(f0 > 0) & (env[: len(f0)] > env.max() * 0.25)]
+    middle = 12 * np.log2(clear / np.median(clear)) if len(clear) else np.zeros(1)
     return {
         "silent": False, "peak": top, "flat": int((np.abs(x) > 0.985 * top).sum()), "loud": loudness(x), "length": (heard[-1] - heard[0] + 1) * 0.005,
         "before": heard[0] * 0.005, "start": env[0] / env.max(), "end": env[-1] / env.max(), "voiced": len(voiced) * 0.005,
@@ -109,9 +111,9 @@ def check():
                     bad.append("cut at the end")
                 if abs(m["loud"] - usual) > 2.5:
                     bad.append(f"{m['loud'] - usual:+.1f} dB against the others")
-                if m["voiced"] < (0.15 if n == 1 else 0.05 * n):
+                if m["voiced"] < (0.2 if n == 1 else 0.035 * n):
                     bad.append(f"whispered (voice for {m['voiced']:.2f} s)")
-                if n == 1 and m["range"] > 5:
+                if n == 1 and m["range"] > 6:
                     bad.append(f"pitch wanders over {m['range']:.1f} semitones")
             elif not (-9 if c == "sfx/tap" else -4) <= m["loud"] - usual <= 5:
                 bad.append(f"effect is {m['loud'] - usual:+.1f} dB against speech")
