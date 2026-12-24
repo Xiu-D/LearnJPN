@@ -1,18 +1,8 @@
-export type Mouth = 'a' | 'i' | 'u' | 'e' | 'o' | 'n' | ''
 export type Mood = 'still' | 'sing' | 'happy' | 'fall'
 
 const DARK = '#3a2420'
 const LINE = { fill: 'none', stroke: DARK, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-const OPEN = { fill: '#9c2f2a', stroke: DARK, strokeWidth: 2 } as const
-const MOUTHS: Record<Mouth, React.ReactNode> = {
-  '': <path d="M100 119v3q-5 6-11 1M100 122q5 6 11 1" {...LINE} />,
-  a: <path d="M88 121h24q0 16-12 16t-12-16z" {...OPEN} />,
-  i: <rect x="86" y="121" width="28" height="7" rx="3.5" {...OPEN} />,
-  u: <ellipse cx="100" cy="126" rx="4.5" ry="4.5" {...OPEN} />,
-  e: <path d="M87 121h26q-3 10-13 10t-13-10z" {...OPEN} />,
-  o: <ellipse cx="100" cy="129" rx="7" ry="8.5" {...OPEN} />,
-  n: <path d="M92 124h16" {...LINE} />,
-}
+const SMILE = 'M100 119v3q-5 6-11 1M100 122q5 6 11 1'
 const EYES: Record<'open' | 'happy' | 'fall' | 'stone', React.ReactNode> = {
   open: [67, 133].map((x) => (
     <g key={x} className="f-eye">
@@ -51,7 +41,6 @@ interface Props {
   /** Tails, 1 to 9, for the fox that climbs the mountain. Nine turn gold. */
   tails?: number
   crest?: string
-  mouth?: Mouth
   mood?: Mood
   /** A shrine's stone fox. */
   stone?: boolean
@@ -63,7 +52,7 @@ interface Props {
 }
 
 /** The guide. Japanese stories give a fox another tail as it grows wiser, nine at most. */
-export function Fox({ color = '#d63a24', on = '#fff', stage = 0, tails = stage + 1, crest = '', mouth = '', mood = 'still', stone, growing, face, label }: Props) {
+export function Fox({ color = '#d63a24', on = '#fff', stage = 0, tails = stage + 1, crest = '', mood = 'still', stone, growing, face, label }: Props) {
   const c = stone ? STONE : FUR
   const gold = stage >= 3 || tails >= TAILS.length
   const tip = gold ? GOLD : c.pale
@@ -115,7 +104,7 @@ export function Fox({ color = '#d63a24', on = '#fff', stage = 0, tails = stage +
           </g>
         )}
         <path d="M94 111q6-3.5 12 0q-1 6-6 7q-5-1-6-7z" fill={stone ? c.dark : DARK} />
-        {stone ? <path d="M100 119v3q-5 6-11 1M100 122q5 6 11 1" {...LINE} stroke={c.dark} /> : MOUTHS[mouth || (mood === 'happy' ? 'a' : '')]}
+        {mood === 'happy' && !stone ? <path d="M88 121h24q0 16-12 16t-12-16z" fill="#9c2f2a" stroke={DARK} strokeWidth="2" /> : <path d={SMILE} {...LINE} stroke={stone ? c.dark : DARK} />}
         {stage >= 3 && !face && (
           <g className={growing === 3 ? 'f-grow f-bell' : undefined}>
             <circle cx="100" cy="149" r="8" fill={GOLD} stroke="#b27a00" strokeWidth="1.5" />

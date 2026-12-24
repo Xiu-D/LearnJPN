@@ -6,7 +6,7 @@ import { answered, answeredKana, finish, getState, sawWord, stagesDone, tailsOf 
 import { Cheer, Icon } from './bits'
 import { Fox, type Mood } from './Fox'
 import { Flame, FlameShape, GateShape, HUNG_BIG, Lantern, View } from './shrine'
-import { Choice, Karuta, Meet, Order, Rule, SongIntro, Speak, WordCard, Write } from './exercises'
+import { Choice, Karuta, Meet, Order, Rule, Speak, WordCard, Write } from './exercises'
 
 export interface Plan {
   title: string
@@ -103,7 +103,6 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
       <Cheer value={cheer}>
       {/* data-ex lets tools/e2e.mjs know the right answer. */}
       <div className="exercise" key={at} data-ex={JSON.stringify(ex)}>
-        {ex.t === 'song' && <SongIntro ex={ex} unit={unit} {...props} />}
         {ex.t === 'meet' && <Meet ex={ex} {...props} />}
         {ex.t === 'rule' && <Rule ex={ex} {...props} />}
         {ex.t === 'word' && <WordCard ex={ex} {...props} />}
@@ -144,7 +143,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
 }
 
 /** Three, five and ten right answers in a row: more fire, then lanterns coming down from the beam. Behind the question, so never in the way. */
-function Party({ size }: { size: number }) {
+export function Party({ size }: { size: number }) {
   const flames = [0, 7, 10, 18][size]!
   const lamps = size === 3 ? 7 : 5
   return (

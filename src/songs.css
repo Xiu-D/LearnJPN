@@ -1,0 +1,930 @@
+/*
+ * Songs. Each song brings its own --field, --on and --accent (content/tracks.json);
+ * everything else uses the colours and shapes of the app.
+ */
+
+/* A sleeve and its obi */
+.obi {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: var(--on);
+  color: var(--field);
+}
+.obi > span {
+  display: grid;
+  justify-items: center;
+  font-size: min(66cqw, 88cqh / var(--n));
+  line-height: 1.04;
+}
+.obi i {
+  font-style: normal;
+}
+.obi .turned {
+  transform: rotate(90deg) scaleY(-1);
+}
+.obi > .obi-latin {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.02em;
+}
+.motif {
+  display: block;
+  width: 100%;
+}
+.sleeve {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  align-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--on);
+}
+.sleeve .obi {
+  align-self: stretch;
+}
+.sleeve .motif {
+  padding: 5%;
+}
+
+/* All songs. The next one waits under the lanterns of its five steps. */
+.sg-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: min(38%, 170px) 1fr;
+  align-items: center;
+  gap: 12px 16px;
+  overflow: hidden;
+  padding: 74px 16px 18px;
+  border-radius: 24px;
+  text-align: start;
+}
+.sg-hero > * {
+  position: relative;
+}
+.sg-hero > .view {
+  position: absolute;
+  bottom: -40px;
+  height: 300px;
+}
+.sg-cord {
+  position: absolute !important;
+  top: -12px;
+  left: -4%;
+  right: -4%;
+  display: flex;
+  justify-content: space-evenly;
+  height: 66px;
+  border-bottom: 2px solid #0b1120;
+  border-radius: 0 0 50% 50% / 0 0 34px 34px;
+}
+.sg-cord .lantern {
+  align-self: end;
+  width: 24px;
+  margin-bottom: -26px;
+}
+.sg-cord .lantern:is(:first-child, :last-child) {
+  margin-bottom: -14px;
+}
+.sg-cord .lantern:nth-child(3) {
+  margin-bottom: -31px;
+}
+.sg-hero .sleeve {
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.3);
+}
+.sg-hero-text {
+  display: grid;
+  gap: 2px;
+}
+.sg-hero-text strong {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.sg-hero-text small {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.sg-hero .main {
+  grid-column: 1 / -1;
+}
+.sg-shelf {
+  margin-top: 28px !important;
+}
+.sg-shelf h2 {
+  font-size: 1.2rem;
+}
+.sg-shelf ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 14px;
+  margin-top: 10px;
+}
+.sg-shelf button {
+  display: grid;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  text-align: start;
+}
+.sg-shelf .sleeve {
+  margin-bottom: 9px;
+  box-shadow: 0 4px 0 var(--edge);
+  transition: transform 0.1s;
+}
+.sg-shelf button:active .sleeve {
+  transform: translateY(3px);
+}
+.sg-shelf strong {
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.sg-shelf small {
+  color: var(--soft);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.sg-shelf .sg-best {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  color: var(--ink);
+}
+.sg-best .lantern {
+  width: 14px;
+}
+.sg-legal {
+  margin-top: 26px !important;
+  font-size: 0.85rem;
+}
+.sg-legal a {
+  color: inherit;
+}
+
+/* One song */
+.sg-home {
+  height: 100%;
+}
+.screen.sg-home > .sg-top {
+  display: grid;
+  grid-template-columns: 66px 1fr;
+  width: 100%;
+  margin: 0;
+  background: var(--field);
+  color: var(--on);
+}
+.sg-top .obi > span {
+  padding-top: var(--safe-t);
+}
+.sg-top > div {
+  display: grid;
+  justify-items: start;
+  width: min(100%, 520px);
+  padding: calc(var(--safe-t) + 6px) 20px 22px 18px;
+}
+.sg-top .round {
+  margin-left: -12px;
+}
+.sg-top .motif {
+  justify-self: center;
+  width: min(58vw, 30vh, 280px);
+  margin: -34px 0 12px;
+  pointer-events: none;
+}
+.sg-top h1 {
+  font-size: min(2rem, (100vw - 104px) / 9);
+  line-height: 1.25;
+}
+.sg-top .main {
+  margin-top: 16px;
+  background: var(--on);
+  color: var(--field);
+}
+.sg-steps {
+  margin-top: 10px !important;
+}
+.sg-steps button {
+  display: grid;
+  grid-template-columns: 30px 1fr 24px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 0;
+  text-align: start;
+}
+.sg-steps li + li {
+  border-top: 1px solid var(--line);
+}
+.sg-steps strong,
+.sg-steps small {
+  display: block;
+}
+.sg-steps strong {
+  font-size: 1.1rem;
+}
+.sg-steps small {
+  color: var(--soft);
+  line-height: 1.4;
+}
+.sg-steps button > .icon {
+  justify-self: center;
+}
+.sg-steps button > .icon:last-child {
+  color: var(--soft);
+}
+
+/* Activities */
+.sg-stage {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--field);
+  color: var(--on);
+}
+.sg-bar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+}
+.sg-bar h1 {
+  font-size: 1.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sg-count .lantern {
+  align-self: center;
+  width: 17px;
+  margin-inline-end: 5px;
+}
+.sg-count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.sg-count b {
+  font-size: 1.35em;
+}
+.sg-video {
+  flex: none;
+  align-self: center;
+  /* 200 by 200 is the least YouTube allows. */
+  width: min(100%, 720px, max(356px, 36vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  /* Clear of the beam's shadow: nothing may lie on the player. */
+  margin-top: 8px;
+  background: #000;
+  color: #fff;
+}
+.sg-screen,
+.sg-screen iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.sg-trouble {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  padding: 14px 20px;
+  text-align: center;
+}
+.sg-trouble > div {
+  display: flex;
+  gap: 10px;
+}
+.sg-trouble .second {
+  flex: 1;
+  background: #fff;
+  color: #1d1a26;
+  padding-inline: 0.3em;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.sg-map {
+  flex: none;
+  position: relative;
+  height: 34px;
+  background: #1f2650;
+  /* The glow must not reach the player above. */
+  clip-path: inset(0 0 -60px);
+}
+.sg-map::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0 auto;
+  height: 2px;
+  background: #6c6fa8;
+}
+.sg-played {
+  position: absolute;
+  inset: 5px auto auto 0;
+  height: 2px;
+  background: var(--lamp);
+}
+.sg-lamp {
+  position: absolute;
+  top: 5px;
+  width: 17px;
+  margin-left: -8.5px;
+  line-height: 0;
+  transform-origin: 50% 0;
+  animation: sg-land 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.sg-map .lantern {
+  width: 100%;
+  --lamp-off: #6b5f8c;
+  --roof: #0b1120;
+}
+.sg-lamp.on {
+  z-index: 1;
+  transform: scale(1.2);
+}
+.sg-map-full .sg-lamp {
+  width: 11px;
+  margin-left: -5.5px;
+}
+@keyframes sg-land {
+  from {
+    transform: translateY(40px) scale(0.2);
+  }
+}
+.sg-deck {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 720px);
+  margin-inline: auto;
+  padding: 6px 12px calc(var(--safe-b) + 8px);
+  clip-path: inset(0 -20px -20px);
+}
+.sg-status {
+  flex: none;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  line-height: 1.3;
+}
+.sg-status time,
+.sg-line time {
+  font-variant-numeric: tabular-nums;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sg-hand {
+  flex: 1;
+  min-height: 0;
+  max-height: 520px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+/* Karuta cards. A caught one is lit, like everything the fox has reached. */
+.sg-card {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 2px 8px 5px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px var(--field), 0 4px 0 rgb(0 0 0 / 0.22);
+  line-height: 1.2;
+}
+.sg-card:active {
+  transform: translateY(3px);
+}
+.sg-card strong {
+  font-size: min(clamp(1.35rem, 4.6vh, 2.5rem), (50vw - 40px) / var(--n));
+  white-space: nowrap;
+}
+.sg-card small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--paper-soft);
+}
+@media (max-height: 600px) {
+  .sg-video {
+    margin-top: 6px;
+  }
+  .sg-map {
+    height: 28px;
+  }
+  .sg-deck {
+    gap: 5px;
+    padding-top: 3px;
+  }
+  .sg-status {
+    min-height: 32px;
+  }
+  .sg-hand {
+    gap: 6px;
+  }
+  .sg-card {
+    padding: 0 6px 4px;
+    line-height: 1.05;
+  }
+}
+.sg-card.caught {
+  color: var(--lamp-ink);
+  background: radial-gradient(circle, var(--lamp-pale) 20%, var(--lamp));
+  box-shadow: inset 0 0 0 3px #e69a13, 0 4px 0 rgb(0 0 0 / 0.22);
+  animation: sg-slap 0.35s;
+}
+.sg-card.caught small {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.sg-card.early {
+  animation: sg-no 0.3s;
+}
+@keyframes sg-slap {
+  30% {
+    transform: scale(1.08) rotate(-2deg);
+  }
+}
+@keyframes sg-no {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+.sg-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+.sg-sets {
+  display: flex;
+}
+.sg-sets button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 12px;
+}
+.sg-sets [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--on);
+}
+.sg-sets i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--on);
+}
+.sg-sets .on {
+  background: var(--on);
+}
+.sg-toggle {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--on) 14%, transparent);
+}
+.sg-toggle[aria-pressed='true'] {
+  background: var(--on);
+  color: var(--field);
+}
+.sg-toggle:disabled {
+  opacity: 0.4;
+}
+
+/* Hearing the caught words again */
+.sg-replay .main,
+.sg-mark {
+  flex: none;
+  background: var(--on);
+  color: var(--field);
+}
+.sg-sum b {
+  font-size: 1.3em;
+}
+.sg-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+.sg-line {
+  display: grid;
+  grid-template-columns: 26px auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  text-align: start;
+}
+.sg-line strong {
+  font-size: 1.35rem;
+}
+.sg-line[aria-pressed='true'] {
+  background: var(--on);
+  color: var(--field);
+}
+.sg-missing {
+  padding: 10px 0 6px;
+}
+.sg-missing div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sg-missing button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on) 55%, transparent);
+  font-size: 1.15rem;
+}
+
+/* Taking the title apart, and the quiz: under the gate, like a lesson */
+.sg-frame .stage {
+  gap: 14px;
+}
+.sg-title-card {
+  gap: 4px;
+  padding: 12px 14px 16px;
+}
+.sg-title-card > b {
+  font-size: 1.5rem;
+}
+.sg-parts {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 5px;
+}
+.sg-parts button {
+  display: grid;
+  justify-items: center;
+  min-width: 34px;
+  padding: 4px 3px 8px;
+  border-bottom: 5px solid color-mix(in srgb, var(--field) 28%, var(--paper));
+  line-height: 1.25;
+}
+.sg-parts strong {
+  font-size: min(3.2rem, (100vw - 138px) / var(--n));
+  white-space: nowrap;
+}
+.sg-parts small {
+  min-height: 1.4em;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.sg-parts .on {
+  border-color: var(--field);
+  background: color-mix(in srgb, var(--field) 16%, var(--paper));
+  border-radius: 10px 10px 0 0;
+}
+.sg-point {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+.sg-fact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sg-fact strong {
+  display: block;
+  font-size: 2rem;
+  line-height: 1.25;
+}
+.sg-fact span {
+  font-size: 1.15rem;
+}
+.sg-examples {
+  display: grid;
+  gap: 6px;
+}
+.sg-examples button {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--tint);
+  text-align: start;
+}
+.sg-examples strong {
+  font-size: 1.2rem;
+}
+.sg-frame .slots {
+  gap: 6px 4px;
+}
+.sg-frame .slots .tile {
+  min-width: min(54px, (100vw - 66px) / 7);
+  padding-inline: 4px;
+}
+.sg-frame .tiles .tile {
+  min-width: min(54px, (100vw - 90px) / 6);
+}
+.sg-frame .option {
+  min-height: 68px;
+  padding: 4px 10px 9px;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.sg-frame .option.kana {
+  font-size: 1.55rem;
+}
+.sg-frame .quiet.sg-help {
+  color: var(--paper-soft);
+}
+.sg-frame .round-big {
+  width: 88px;
+  height: 88px;
+}
+.sg-two {
+  display: flex;
+  gap: 10px;
+}
+
+/* The words */
+.sg-paper {
+  background: var(--bg);
+  color: var(--ink);
+}
+.sg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px max(16px, 50% - 280px) calc(var(--safe-b) + 24px);
+}
+.sg-known {
+  display: grid;
+  gap: 10px;
+}
+.sg-known progress {
+  width: 100%;
+}
+.sg-known progress,
+.sg-known progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.sg-known progress::-webkit-progress-value {
+  background: var(--lamp);
+  box-shadow: inset 0 0 0 1.5px #e69a13;
+}
+.sg-words {
+  margin-top: 14px;
+}
+.sg-words li + li {
+  border-top: 1px solid var(--line);
+}
+.sg-words li {
+  padding: 10px 0;
+}
+.sg-words button {
+  display: grid;
+  grid-template-columns: 1fr 24px;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  text-align: start;
+}
+.sg-words .icon {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  color: var(--soft);
+}
+.sg-kana {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.sg-kana i {
+  min-width: 1.55em;
+  padding: 0 0.12em;
+  border-radius: 9px;
+  font-style: normal;
+  text-align: center;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.sg-kana .lit {
+  color: var(--lamp-ink);
+  background: radial-gradient(circle, var(--lamp-pale) 20%, var(--lamp));
+  box-shadow: inset 0 0 0 1.5px #e69a13;
+}
+.sg-kana .extra {
+  box-shadow: none;
+  color: var(--soft);
+}
+.sg-mean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sg-mean .pic {
+  font-size: 1.3rem;
+}
+.sg-mean small {
+  margin-left: 0.6em;
+  font-size: 1.05rem;
+  color: var(--soft);
+}
+.sg-words p {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+
+/* The learner's own lyrics */
+.sg-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sg-paste h2 {
+  font-size: 1.3rem;
+}
+.sg-paste b {
+  display: block;
+  margin-top: 6px;
+}
+.sg-paste textarea {
+  flex: 1;
+  min-height: 168px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: inherit;
+  /* Below 16px iOS zooms in on the field. */
+  font: inherit;
+  font-size: max(1rem, 16px);
+  line-height: 1.6;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.sg-paste .main:disabled {
+  opacity: 0.4;
+}
+.sg-now {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  overflow: hidden;
+  text-align: center;
+}
+.sg-now strong {
+  font-size: 1.5rem;
+  line-height: 1.35;
+}
+.sg-now small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.sg-mark {
+  min-height: 72px;
+  font-size: 1.25rem;
+}
+.sg-mark:disabled {
+  opacity: 0.45;
+}
+.sg-modes {
+  flex: none;
+  display: flex;
+  border-bottom: 1px solid color-mix(in srgb, var(--on) 30%, transparent);
+}
+.sg-modes button {
+  flex: 1;
+  min-height: 44px;
+  border-bottom: 4px solid transparent;
+}
+.sg-modes [aria-pressed='true'] {
+  border-color: var(--on);
+}
+.sg-work {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+.sg-work::before,
+.sg-work::after {
+  content: '';
+  flex: 1 0 0;
+}
+.sg-lyric {
+  font-size: clamp(1.55rem, 3.6vh, 2.2rem);
+  line-height: 1.5;
+}
+.sg-lyric rt {
+  font-size: 0.5em;
+}
+.sg-hint {
+  font-family: Huninn, 'PingFang TC', system-ui, sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.sg-gap {
+  display: inline-block;
+  width: calc(var(--n) * 1em + 0.3em);
+  height: 1.15em;
+  margin-inline: 0.1em;
+  border-radius: 8px;
+  vertical-align: -0.2em;
+  background: color-mix(in srgb, var(--on) 22%, transparent);
+}
+.sg-gap.on {
+  box-shadow: inset 0 0 0 2px var(--on);
+}
+.sg-right {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+.sg-picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.sg-picks button {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 2px 14px 5px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.22);
+  font-size: 1.25rem;
+}
+.sg-picks button:disabled {
+  opacity: 0.25;
+}
+.sg-picks .wrong {
+  background: var(--bad-tint);
+  color: var(--ink);
+  animation: sg-no 0.3s;
+}
+.sg-transport .round {
+  background: color-mix(in srgb, var(--on) 14%, transparent);
+}
+.sg-transport .round:disabled {
+  opacity: 0.35;
+}
+.sg-transport .sg-play {
+  background: var(--on);
+  color: var(--field);
+}
+.sg-transport .sg-count {
+  flex: 1;
+  justify-content: center;
+}
+.sg-transport time {
+  margin-left: 0.4em;
+  opacity: 0.8;
+}

@@ -1,18 +1,17 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { STAGES, UNITS, WORDS, kanaIn, kanaOf, unitOf, type Kana, type Kind, type Script, type Stage, type Unit } from '../data/course'
-import { cue, SONGS, phoneVoice, say, unlock } from '../lib/audio'
+import { cue, phoneVoice, say } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
 import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
-import { Fox, type Mouth } from './Fox'
+import { Fox } from './Fox'
 import { Mountain, showGate } from './Mountain'
 import type { Plan } from './Session'
 import { Lantern, View } from './shrine'
 import { Blend, StrokeAnim } from './Strokes'
-import { useSong } from './useSong'
 
 type Start = (p: Plan) => void
 const SCRIPT = { h: '平假名', k: '片假名' } as const
@@ -244,152 +243,6 @@ function Detail({ ch, onClose, start }: { ch: string; onClose: () => void; start
   )
 }
 
-const LOOK: Record<string, { field: string; on: string; blurb: string }> = {
-  gojuon: { field: '#f7c325', on: '#2a1f00', blurb: '十行假名一次唱完，當作每天的暖身。' },
-  dakuon: { field: '#22b3c4', on: '#00222a', blurb: '先唱清音，再加上點點和圈圈。' },
-  yoon: { field: '#6a56b8', on: '#ffffff', blurb: '兩個字黏成一拍，邊唱邊抓節奏。' },
-  chocho: { field: '#9cc53b', on: '#162000', blurb: '全是平假名，還會遇到唸成 e 的「へ」。' },
-  sakura: { field: '#f59bb0', on: '#33000f', blurb: '慢慢唱，適合練長音。' },
-}
-
-function Scene({ id }: { id: string }) {
-  if (id === 'dakuon')
-    return (
-      <div className="scene" aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => (
-          <svg key={i} viewBox="0 0 20 20" className="petal" style={{ left: `${58 + ((i * 17) % 40)}%`, animationDelay: `${-i * 1.6}s`, animationDuration: `${9 + (i % 3)}s` }}>
-            {i % 3 === 2 ? <circle cx="10" cy="10" r="6" className="scene-mark" /> : <path d="M4 7l5 6M11 4l5 6" className="scene-mark" />}
-          </svg>
-        ))}
-      </div>
-    )
-  if (id === 'sakura')
-    return (
-      <div className="scene" aria-hidden="true">
-        {Array.from({ length: 9 }, (_, i) => (
-          <svg key={i} viewBox="0 0 20 20" className="petal" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-i * 1.3}s`, animationDuration: `${7 + (i % 4)}s` }}>
-            <path d="M10 1c6 5 6 13 0 18C4 14 4 6 10 1z" fill="#fff" opacity=".85" />
-          </svg>
-        ))}
-      </div>
-    )
-  if (id === 'chocho')
-    return (
-      <div className="scene" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <svg key={i} viewBox="0 0 60 44" className="butterfly" style={{ left: `${[10, 74, 42][i]}%`, top: `${[12, 40, 8][i]}%`, animationDelay: `${-i * 1.7}s` }}>
-            <g fill={['#fff', '#f7c325', '#ffe9f0'][i]}>
-              <path d="M30 24C22 2 4 0 3 12s14 14 27 12zM30 24C20 26 10 32 14 40s14 0 16-16z" />
-              <path d="M30 24C38 2 56 0 57 12s-14 14-27 12zM30 24c10 2 20 8 16 16s-14 0-16-16z" />
-            </g>
-            <path d="M30 14v22" stroke="#162000" strokeWidth="3" strokeLinecap="round" />
-          </svg>
-        ))}
-      </div>
-    )
-  return null
-}
-
-export function Songs({ onPlay }: { onPlay: (id: string) => void }) {
-  return (
-    <div className="screen">
-      <header className="title">
-        <h1>歌曲</h1>
-      </header>
-      <ul className="covers">
-        {Object.entries(SONGS).map(([id, song]) => (
-          <li key={id}>
-            <button style={{ '--field': LOOK[id]!.field, '--on': LOOK[id]!.on } as React.CSSProperties} onClick={() => (unlock(), onPlay(id))}>
-              <Scene id={id} />
-              {id === 'gojuon' && (
-                <span className="cover-foxes" aria-hidden="true">
-                  {(['a', 'i', 'u', 'e', 'o'] as Mouth[]).map((m) => (
-                    <Fox key={m} mouth={m} face />
-                  ))}
-                </span>
-              )}
-              {id === 'dakuon' && (
-                <span className="cover-foxes cover-kana kana" aria-hidden="true">
-                  {[...'がざだばぱ'].map((c) => (
-                    <span key={c}>{c}</span>
-                  ))}
-                </span>
-              )}
-              {id === 'yoon' && (
-                <span className="cover-foxes cover-pairs" aria-hidden="true">
-                  {(['a', 'u', 'o'] as Mouth[]).map((m) => (
-                    <span key={m}>
-                      <Fox mouth="i" face />
-                      <Fox mouth={m} face />
-                    </span>
-                  ))}
-                </span>
-              )}
-              <span className="cover-text">
-                <strong className="kana">{song.title}</strong>
-                <b>{song.zh}</b>
-                <span>{LOOK[id]!.blurb}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-export function Player({ id, onClose }: { id: string; onClose: () => void }) {
-  const { song, state, note, line, time, play, stop, setVoice } = useSong(id)
-  const [voice, setVoiceOn] = useState(true)
-  const from = (t: number) => void play([{ from: t, to: song.length, voice: true }])
-  const active = useRef<HTMLButtonElement>(null)
-  useEffect(() => from(0), []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    active.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }, [line])
-  const row = UNITS.find((u) => u.script === 'h' && u.row === song.lines[line]?.row)
-  const look = row ? { field: row.color, on: row.on } : LOOK[id]!
-  const playing = state === 'playing' || state === 'loading'
-  return (
-    <main className="session player" style={{ '--field': look.field, '--on': look.on } as React.CSSProperties}>
-      <Scene id={id} />
-      <header className="session-top">
-        <button className="round round-clear" aria-label="關閉" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        <h1 className="kana">{song.title}</h1>
-      </header>
-      <div className="fox-spot player-fox">
-        <Fox color={look.field} on={look.on} stage={3} crest={row?.kana[0]!.ch} mood={state === 'playing' ? 'sing' : 'still'} mouth={(note?.v as Mouth) ?? ''} />
-      </div>
-      <div className="lyrics">
-        {song.lines.map((l, i) => (
-          <button key={i} ref={i === line ? active : undefined} className={i === line ? 'on' : ''} onClick={() => from(Math.max(0, l.start - song.beat))}>
-            <span className="kana">
-              {l.notes.map((n, j) => (
-                <i key={j} className={i === line && note === n ? 'hit' : ''}>
-                  {n.x}
-                </i>
-              ))}
-            </span>
-            {l.zh && <small>{l.zh}</small>}
-          </button>
-        ))}
-        <p>{song.credit}。歌聲由程式合成。</p>
-      </div>
-      <footer className="player-bar">
-        {state === 'failed' && <p>歌曲還沒下載好，連上網路後再試一次。</p>}
-        <button className="second" aria-pressed={voice} onClick={() => (setVoiceOn(!voice), setVoice(!voice))}>
-          {voice ? '關掉人聲，自己唱' : '打開人聲'}
-        </button>
-        <button className="round round-play" aria-label={playing ? '暫停' : '播放'} onClick={() => (playing ? stop() : from(time.current))}>
-          <Icon name={playing ? 'pause' : 'play'} />
-        </button>
-      </footer>
-    </main>
-  )
-}
-
 export function Review({ start }: { start: Start }) {
   const s = useStore()
   const today = dayNumber()
@@ -555,7 +408,6 @@ function Settings({ onClose }: { onClose: () => void }) {
         <p>
           內建發音：<a href="https://voicevox.hiroshiba.jp">VOICEVOX:WhiteCUL</a>
         </p>
-        <p>歌聲：HTS Voice “Mei”，名古屋工業大學 MMDAgent Project Team，CC BY 3.0，用 Open JTalk 與 WORLD 合成。</p>
         <p>字型：jf 粉圓系列 Huninn、Klee One，SIL Open Font License 1.1。</p>
       </section>
     </Sheet>

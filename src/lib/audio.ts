@@ -1,36 +1,6 @@
-import songFile from '../data/songs.gen.json'
 import { KANA, WORDS, clipId, toKatakana } from '../data/course'
 import { touch } from './haptics'
 import { getState } from './store'
-
-export interface Note {
-  /** Lyric. */
-  x: string
-  /** Vowel, for the singer's mouth. */
-  v: string
-  m: number
-  s: number
-  e: number
-}
-export interface SongLine {
-  row?: string
-  zh?: string
-  start: number
-  end: number
-  notes: Note[]
-}
-export interface Song {
-  title: string
-  zh: string
-  credit: string
-  beat: number
-  intro: number
-  length: number
-  lines: SongLine[]
-}
-export const SONGS = songFile as Record<string, Song>
-/** The song that sings this row. */
-export const songWith = (row: string) => Object.keys(SONGS).find((id) => SONGS[id]!.lines.some((l) => l.row === row))!
 
 type SessionType = 'playback' | 'play-and-record'
 /** iOS mutes Web Audio with the ring switch, and routes it to the earpiece after recording, unless told otherwise. */
@@ -99,7 +69,7 @@ export function load(path: string): Promise<AudioBuffer> {
     })
     b.catch(() => buffers.delete(path))
     buffers.set(path, b)
-    // Songs are large once decoded; keep the cache small. The effects stay, so they are never late.
+    // Decoded sound is large; keep the cache small. The effects stay, so they are never late.
     if (buffers.size > 80) buffers.delete([...buffers.keys()].find((k) => !k.startsWith('sfx/'))!)
   }
   return b
@@ -180,31 +150,30 @@ function speakByPhone(text: string, voice: SpeechSynthesisVoice, rate: number) {
 
 export const clipOf = (text: string) => (KANA.has(text) ? `kana/${KANA.get(text)!.id}.mp3` : `words/${clipId(text)}.mp3`)
 
-/** Says a kana or a course word, after the main part of an effect asked for in the same tap. */
+/** Says a kana or a word, after the main part of an effect asked for in the same tap. */
 export async function say(text: string, source = getState().voice): Promise<void> {
   stopAll()
   unlock()
   const mine = turn
-  // The caller may ask for its effect only after this.
-  await null
-  let free = await hit
-  if (mine !== turn) return
-  const voice = source === 'phone' ? phoneVoice() : null
-  if (voice) {
+  const byPhone = async () => {
+    const voice = phoneVoice()
+    if (!voice || mine !== turn) return false
+    const free = await hit
     await wait(Math.min(HOLD.done, Math.max(0, free - context().currentTime)) * 1000)
-    if (mine !== turn) return
+    if (mine !== turn) return true
     // A lone は or へ can be read as a particle; katakana cannot.
-    const spoken = KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text)
-    const said = await speakByPhone(spoken, voice, 0.8)
+    const said = await speakByPhone(KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text), voice, 0.8)
     // The phone's voice takes the sound away from the page.
     unlock()
-    if (said || mine !== turn) return
+    return said || mine !== turn
   }
+  // The caller may ask for its effect only after this.
+  await null
+  if (source === 'phone' && (await byPhone())) return
   try {
     const b = await load(clipOf(text))
     const c = await awake()
-    // The answer may have come while the clip was loading.
-    free = await hit
+    const free = await hit
     if (!c || mine !== turn) return
     // Never later than the longest effect: a new context starts its clock again.
     const at = Math.max(c.currentTime, Math.min(free, c.currentTime + HOLD.done))
@@ -213,7 +182,8 @@ export async function say(text: string, source = getState().voice): Promise<void
     speaking = node
     await ended
   } catch {
-    // Offline before the clip was cached: the lesson still works by reading.
+    // No clip, or offline before it was cached. If the phone cannot say it either, reading still works.
+    if (source !== 'phone') await byPhone()
   }
 }
 

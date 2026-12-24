@@ -1,10 +1,10 @@
 """Builds the spoken clips in public/audio/kana and public/audio/words with VOICEVOX, a neural Japanese voice.
 
-    python tools/build_voice.py              what is missing or has changed since the last run
+    python tools/build_voice.py              what is missing or has changed since the last run; removes what is no longer used
     python tools/build_voice.py --all        everything (about 20 minutes)
     python tools/build_voice.py か さくら     just these
 
-Words come from content/words.json and, once it exists, from the `words` of each song in content/tracks.json.
+Words come from content/words.json and from the songs in content/tracks.json (their words and grammar examples).
 The engine has to be running. Get and start it in another terminal (2 GB, Linux):
 
     tools/voicevox.sh ~/voicevox
@@ -46,6 +46,11 @@ VERSION = 1  # raise it after changing how clips are made, so that all are built
 
 # Where the pitch falls, when the engine's dictionary is wrong: after this mora, 0 for not at all.
 ACCENT = {"ゆみ": 2, "びよういん": 2}
+
+# Examples are given in kana only; the usual spelling tells the engine where words begin.
+SPELLING = {"ねこのいえ": "猫の家", "わたしのほん": "私の本", "てがみ": "手紙", "ほしぞら": "星空", "しずかなうみ": "静かな海", "げんきなこども": "元気な子供",
+            "れんこん": "蓮根", "えきにいく": "駅に行く", "うみにいく": "海に行く", "ぜんじつ": "前日", "ぜんはん": "前半", "うみのいろ": "海の色", "よるのそら": "夜の空",
+            "きっぷ": "切符", "ひもをほどく": "紐を解く"}
 
 VOWEL = {c: "アイウエオ"[i % 5] for i, c in enumerate("アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ")}
 VOWEL |= {"ヤ": "ア", "ユ": "ウ", "ヨ": "オ", "ャ": "ア", "ュ": "ウ", "ョ": "オ", "ワ": "ア", "ァ": "ア", "ィ": "イ", "ゥ": "ウ", "ェ": "エ", "ォ": "オ"}
@@ -248,6 +253,7 @@ def jobs():
     """{clip: (kana, usual spelling)}, without a spelling for the single kana."""
     out = {f"kana/{i}": (k["h"],) for i, k in KANA.items()}
     for kana, jp in all_words():
+        jp = SPELLING.get(kana, jp)
         name = f"words/{clip_id(kana)}"
         other = out.setdefault(name, (kana, jp))[0]
         assert to_katakana(other) == to_katakana(kana), f"{kana} and {other} would share the clip {name}"

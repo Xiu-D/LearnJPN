@@ -20,8 +20,7 @@ MB = 1e6
 
 
 def content(name):
-    path = ROOT / "content" / name
-    return json.loads(path.read_text("utf8")) if path.exists() else {}
+    return json.loads((ROOT / "content" / name).read_text("utf8"))
 
 
 KANA = content("kana.json")["kana"]
@@ -39,9 +38,10 @@ def clip_id(word):
 
 
 def all_words():
-    """[(kana, usual spelling)] of the course, and of the real songs once content/tracks.json exists."""
+    """[(kana, usual spelling)] of the course, then of the songs with the examples on their title page."""
     rows = [w for script in content("words.json").values() for row in script.values() for w in row]
-    rows += [w for track in content("tracks.json").get("tracks", []) for w in track["words"]]
+    for track in content("tracks.json")["tracks"]:
+        rows += track["words"] + [(e[0], e[0]) for e in track["grammar"]["examples"]]
     # A word of a song that the course has too keeps the clip of the course.
     return list({w[0]: (w[0], w[1]) for w in reversed(rows)}.values())[::-1]
 

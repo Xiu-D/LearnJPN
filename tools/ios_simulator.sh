@@ -46,11 +46,11 @@ sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/TCC/T
   "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags) VALUES ('kTCCServiceSpeechRecognition', '$id', 0, 2, 2, 1, 0)" || echo "could not allow speech recognition"
 start selftest
 shown=
-for _ in $(seq 90); do
+for _ in $(seq 160); do
   sleep 4
   plist="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences/$id.plist"
   plutil -extract 'CapacitorStorage\.selftest' raw -o "$out/selftest.json" "$plist" 2>/dev/null || true
-  # The lesson part waits at each step for its picture.
+  # The test waits at each step for its picture.
   step=$(sed -n 's/.*"step":"\([a-z]*\)".*/\1/p' "$out/selftest.json" 2>/dev/null || true)
   if [ -n "$step" ] && [ "$step" != "$shown" ]; then
     xcrun simctl io "$phone" screenshot "$out/lesson-$step.png"

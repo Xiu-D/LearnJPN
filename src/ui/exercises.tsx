@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { KANA, UNITS, WORDS, hasTwin, kanaIn, kanaOf, sizeTwin, unitOf, type Unit, type Word } from '../data/course'
-import { clipOf, cue, load, playBuffer, say, songWith, stopAll } from '../lib/audio'
+import { UNITS, WORDS, hasTwin, kanaIn, kanaOf, sizeTwin, unitOf, type Word } from '../data/course'
+import { clipOf, cue, load, playBuffer, say, stopAll } from '../lib/audio'
 import type { Exercise } from '../lib/lesson'
+import { songsWithWord } from '../lib/songs'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
 import { askToHear, canJudge, hear, type Grade } from '../lib/speech'
 import { Buddy, Icon, SayButton } from './bits'
-import { Fox, type Mouth } from './Fox'
+import { Fox } from './Fox'
 import { Burst } from './shrine'
 import { Blend, StrokeAnim, WritePad } from './Strokes'
-import { useSong } from './useSong'
 
 type Of<T extends Exercise['t']> = Extract<Exercise, { t: T }>
 interface Props<T extends Exercise['t']> {
@@ -30,48 +30,13 @@ const Next = ({ onClick, children = '繼續' }: { onClick: () => void; children?
 )
 
 /** What is being asked hangs from the gate's beam on two cords. */
-const Hang = ({ children }: { children: React.ReactNode }) => <div className="hang">{children}</div>
-const Panel = ({ tall, children }: { tall?: boolean; children: React.ReactNode }) => (
+export const Hang = ({ children }: { children: React.ReactNode }) => <div className="hang">{children}</div>
+export const Panel = ({ tall, children }: { tall?: boolean; children: React.ReactNode }) => (
   <div className={`panel ledge ${tall ? 'panel-tall' : ''}`}>
     <Buddy />
     {children}
   </div>
 )
-
-/** Listen to the row once, then sing it over the band alone. */
-export function SongIntro({ ex, unit, onNext }: Props<'song'> & { unit: Unit }) {
-  const { song, state, part, note, play } = useSong(songWith(ex.row))
-  const lines = song.lines.filter((l) => l.row === ex.row)
-  const span = { from: lines[0]!.start, to: lines.at(-1)!.end }
-  const both = () => play([{ ...span, voice: true }, { ...span, voice: false }])
-  useEffect(() => void both(), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const now = note && KANA.get(note.x)?.id
-  return (
-    <>
-      <div className="stage">
-        <h2 className="ask">{part === 1 ? '換你唱' : '先聽一次'}</h2>
-        <div className={`fox-spot big-fox ${unit.kind === 'blend' ? 'big-fox-less' : ''}`}>
-          <Fox color={unit.color} on={unit.on} crest={unit.kana[0]!.ch} mood={state === 'playing' ? 'sing' : 'still'} mouth={(part === 0 && (note?.v as Mouth)) || ''} />
-        </div>
-        <ol className={`sing-row kana ${unit.kind === 'blend' ? 'sing-grid' : ''}`}>
-          {unit.kana.map((k) => (
-            <li key={k.ch} className={k.id === now ? 'on' : ''}>
-              {k.ch}
-              <small>{k.romaji}</small>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className="panel">
-        {state === 'failed' && <p className="note">歌曲還沒下載好，連上網路後再試一次。</p>}
-        <button className="second" onClick={() => void both()}>
-          再唱一次
-        </button>
-        <Next onClick={onNext} />
-      </div>
-    </>
-  )
-}
 
 export function Meet({ ex, onNext }: Props<'meet'>) {
   const k = kanaOf(ex.ch)
@@ -156,6 +121,7 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
   const w = WORDS.get(ex.word)!
   const first = kanaIn(w.kana)[0]!
   const twin = sizeTwin(w)
+  const songs = songsWithWord(w.kana).slice(0, 2)
   useSayOnce(ex.word)
   return (
     <>
@@ -181,6 +147,12 @@ export function WordCard({ ex, onNext }: Props<'word'>) {
         {twin && (
           <p className="note">
             看清楚字的大小：<span className="kana">{twin.kana}</span> 是{twin.zh}。
+          </p>
+        )}
+        {songs.length > 0 && (
+          <p className="note heard-in">
+            <Icon name="song" />
+            {songs.map((t) => `〈${t.title}〉`).join('')}裡聽得到
           </p>
         )}
         <Next onClick={onNext} />

@@ -18,6 +18,12 @@ describe('saved data', () => {
     expect(parse(JSON.stringify({ ...old, voice: 'phone', effects: false }))).toMatchObject({ voice: 'phone', effects: false })
     expect(parse('{"v":1}')).toMatchObject({ voice: 'app', effects: true })
   })
+  it('reads data from before there were songs, and drops damaged song progress', () => {
+    expect(parse('{"v":1,"done":{"h-a":1}}')!.songs).toEqual({})
+    const s = parse(JSON.stringify({ v: 1, songs: { lemon: { title: true, last: 3.4, best: -2, quiz: 900 }, idol: 7, ao: { title: 'yes', best: null } } }))!
+    expect(s.songs).toEqual({ lemon: { title: true, last: 3, best: 0, quiz: 100 }, ao: { title: false, last: 0, best: 0, quiz: 0 } })
+    expect(parse('{"v":1,"songs":[1,2]}')!.songs).toEqual({})
+  })
   it('refuses foreign files', () => {
     for (const t of [null, '', '{', '[]', '{"v":2}', 'null']) expect(parse(t)).toBeNull()
   })
