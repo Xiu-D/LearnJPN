@@ -4,8 +4,9 @@ import { shuffle } from '../../lib/lesson'
 import { titleTiles, type Track } from '../../lib/songs'
 import { songDone } from '../../lib/store'
 import { SayButton } from '../bits'
-import { Bar } from './Player'
-import { lookOf } from './Sleeve'
+import { Hang, Panel } from '../exercises'
+import { Burst } from '../shrine'
+import { Frame, useStreak } from './Player'
 
 /** Takes the title apart, piece by piece, explains the grammar in it, then has it put together again. */
 export function Title({ track, onBack }: { track: Track; onBack: () => void }) {
@@ -18,54 +19,57 @@ export function Title({ track, onBack }: { track: Track; onBack: () => void }) {
     return { right, mixed }
   }, [track])
   const [slots, setSlots] = useState<number[]>([])
-  const [wrong, setWrong] = useState(false)
-  const [done, setDone] = useState(false)
+  const [result, setResult] = useState<boolean | null>(null)
+  const { cheer, react, calm } = useStreak()
   const building = at > parts.length
+  const done = result === true
   const part = parts[at]
   const put = (i: number) => {
-    if (done || slots.includes(i)) return
+    if (result !== null || slots.includes(i)) return
     const now = [...slots, i]
     setSlots(now)
-    setWrong(false)
     if (now.length < tiles.right.length) return cue('tap')
-    if (now.map((x) => tiles.mixed[x]).join() === tiles.right.join()) {
-      cue('right')
-      setDone(true)
-      songDone(track.id, () => ({ title: true }))
-    } else {
-      cue('wrong')
-      setWrong(true)
-      setTimeout(() => (setSlots([]), setWrong(false)), 900)
-    }
+    const ok = now.map((x) => tiles.mixed[x]).join() === tiles.right.join()
+    react(ok)
+    setResult(ok)
+    if (ok) songDone(track.id, () => ({ title: true }))
+    else setTimeout(() => (setSlots([]), setResult(null), calm()), 1000)
   }
   const long = parts.reduce((n, p) => n + p.text.length, 0)
   return (
-    <main className="sg-stage" style={lookOf(track)}>
-      <Bar track={track} title="歌名拆解" onBack={onBack} />
-      <div className="sg-title-top">
-        {building ? (
-          <>
-            <p>{done ? track.zh : `把「${track.zh}」拼回來`}</p>
-            <div className={`sg-slots kana ${done ? 'right' : wrong ? 'wrong' : ''}`} aria-label="你的答案">
-              {tiles.right.map((_, n) => (
-                <button key={n} className={slots[n] === undefined ? 'empty' : ''} disabled={done || slots[n] === undefined} aria-label={slots[n] === undefined ? '空格' : `拿掉 ${tiles.mixed[slots[n]!]}`} onClick={() => setSlots(slots.filter((_, x) => x !== n))}>
-                  {slots[n] === undefined ? '' : tiles.mixed[slots[n]!]}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="sg-parts" style={{ '--n': long } as React.CSSProperties}>
-            {parts.map((p, i) => (
-              <button key={i} className={i === at ? 'on' : i < at ? 'met' : ''} aria-pressed={i === at} onClick={() => setAt(i)}>
-                <small>{i <= at && p.kana !== p.text ? p.kana : ''}</small>
-                <strong className="kana">{p.text}</strong>
+    <Frame track={track} title="歌名拆解" onBack={onBack} cheer={cheer}>
+      <div className="stage">
+        <Hang>
+          <div className={`card sg-title-card ${result === null ? '' : 'swing'}`} style={{ '--n': long } as React.CSSProperties}>
+            {building && !done ? (
+              <>
+                <h2 className="ask">拼回歌名</h2>
+                <b>{track.zh}</b>
+              </>
+            ) : (
+              <div className="sg-parts">
+                {parts.map((p, i) => (
+                  <button key={i} className={i === at ? 'on' : ''} aria-pressed={i === at} disabled={done} onClick={() => setAt(i)}>
+                    <small className="kana">{i <= at && p.kana !== p.text ? p.kana : ''}</small>
+                    <strong className="kana">{p.text}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
+            {done && <Burst />}
+          </div>
+        </Hang>
+        {building && !done && (
+          <div className={`slots kana ${result === null ? '' : 'wrong'}`} aria-label="你的答案">
+            {tiles.right.map((_, n) => (
+              <button key={n} className="tile" disabled={slots[n] === undefined || result !== null} aria-label={slots[n] === undefined ? '空格' : `拿掉 ${tiles.mixed[slots[n]!]}`} onClick={() => setSlots(slots.filter((_, x) => x !== n))}>
+                {slots[n] === undefined ? '' : tiles.mixed[slots[n]!]}
               </button>
             ))}
           </div>
         )}
       </div>
-      <div className="panel sg-title-panel" key={building ? 'build' : at}>
+      <Panel>
         {part ? (
           <>
             <div className="sg-fact">
@@ -81,12 +85,12 @@ export function Title({ track, onBack }: { track: Track; onBack: () => void }) {
               </p>
             )}
             <button className="main" onClick={() => setAt(at + 1)}>
-              {at + 1 < parts.length ? '下一塊' : `看懂「${grammar.point}」`}
+              {at + 1 < parts.length ? '下一塊' : '看重點'}
             </button>
           </>
         ) : !building ? (
           <>
-            <h2>{grammar.point}</h2>
+            <h2 className="sg-point">{grammar.point}</h2>
             <p>{grammar.text}</p>
             <ul className="sg-examples">
               {grammar.examples.map((e) => (
@@ -102,41 +106,29 @@ export function Title({ track, onBack }: { track: Track; onBack: () => void }) {
               把歌名拼回來
             </button>
           </>
-        ) : (
+        ) : done ? (
           <>
-            {done ? (
-              <>
-                <div className="sg-fact">
-                  <strong className="kana">{track.read}</strong>
-                  <SayButton text={track.read} />
-                </div>
-                <ul className="sg-recap">
-                  {parts.map((p, i) => (
-                    <li key={i}>
-                      <strong className="kana">{p.text}</strong>
-                      <span className="kana">{p.kana === p.text ? '' : p.kana}</span>
-                      <span>{p.zh}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <div className="sg-tiles kana">
-                {tiles.mixed.map((c, i) => (
-                  <button key={i} className="tile" data-key={c} disabled={slots.includes(i)} onClick={() => put(i)}>
-                    {c}
-                  </button>
-                ))}
+            <div className="sg-fact">
+              <div>
+                <strong className="kana">{track.read}</strong>
+                <span>{track.zh}</span>
               </div>
-            )}
-            {done && (
-              <button className="main" onClick={onBack}>
-                完成
-              </button>
-            )}
+              <SayButton text={track.read} />
+            </div>
+            <button className="main" onClick={onBack}>
+              完成
+            </button>
           </>
+        ) : (
+          <div className="tiles">
+            {tiles.mixed.map((c, i) => (
+              <button key={i} className={`tile kana ${slots.includes(i) ? 'used' : ''}`} data-key={c} disabled={slots.includes(i) || result !== null} onClick={() => put(i)}>
+                {c}
+              </button>
+            ))}
+          </div>
         )}
-      </div>
-    </main>
+      </Panel>
+    </Frame>
   )
 }

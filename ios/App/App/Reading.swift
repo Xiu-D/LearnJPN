@@ -9,6 +9,7 @@ struct Token {
 /// Cuts a Japanese text into words, with everything between them, so that the pieces join back to the text.
 func tokens(of text: String) -> [Token] {
     let whole = text as NSString
+    guard whole.length > 0 else { return [] }
     let all = CFRange(location: 0, length: whole.length)
     let words = CFStringTokenizerCreate(nil, text as CFString, all, kCFStringTokenizerUnitWordBoundary, Locale(identifier: "ja") as CFLocale)
     var out: [Token] = []

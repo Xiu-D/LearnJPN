@@ -1,14 +1,16 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useRef, useState } from 'react'
-import { STAGES, UNITS, WORDS, kanaIn, kanaOf, type Kana, type Kind, type Script, type Stage, type Unit } from '../data/course'
+import { useEffect, useState } from 'react'
+import { STAGES, UNITS, WORDS, kanaIn, kanaOf, unitOf, type Kana, type Kind, type Script, type Stage, type Unit } from '../data/course'
 import { phoneVoice, say } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
-import { getState, isOpen, nextUnit, parse, reset, setState, stagesDone, useStore } from '../lib/store'
+import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox } from './Fox'
+import { Mountain, showGate } from './Mountain'
 import type { Plan } from './Session'
+import { Lantern, View } from './shrine'
 import { Blend, StrokeAnim } from './Strokes'
 
 type Start = (p: Plan) => void
@@ -33,95 +35,107 @@ const lesson = (unit: Unit, stage: Stage): Plan => {
 const touchDevice = () => matchMedia('(pointer: coarse)').matches
 const installed = () => Capacitor.isNativePlatform() || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
+const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
+
 export function Learn({ start, picked, setPicked }: { start: Start; picked: string | null; setPicked: (id: string) => void }) {
   const s = useStore()
-  const [settings, setSettings] = useState(false)
+  const [sheet, setSheet] = useState<'settings' | 'lights' | 'install' | null>(null)
   const unit = UNITS.find((u) => u.id === picked) ?? nextUnit(s)
   const done = stagesDone(s, unit)
   const stage = Math.min(done, 2) as Stage
-  const top = useRef<HTMLDivElement>(null)
+  const lit = sum(UNITS.map((u) => stagesDone(s, u)))
+  const close = () => setSheet(null)
   return (
-    <div className="screen" ref={top}>
-      <section className="hero" style={{ '--field': unit.color, '--on': unit.on } as React.CSSProperties}>
-        <button className="round round-clear gear" aria-label="設定" onClick={() => setSettings(true)}>
+    <div className="learn" style={{ '--field': unit.color, '--on': unit.on } as React.CSSProperties}>
+      <Mountain s={s} unit={unit} tails={tailsOf(s)} onPick={setPicked} />
+      <header className="learn-top">
+        <button className="count" aria-label={`點亮了 ${lit} 盞燈，共 ${UNITS.length * 3} 盞`} onClick={() => setSheet('lights')}>
+          <Lantern lit />
+          <b>{lit}</b>
+          <small>/ {UNITS.length * 3}</small>
+        </button>
+        {!installed() && touchDevice() && !s.hideInstall && (
+          <button className="install" onClick={() => setSheet('install')}>
+            <Icon name="share" />
+            先加到主畫面
+          </button>
+        )}
+        <button className="round" aria-label="設定" onClick={() => setSheet('settings')}>
           <Icon name="gear" />
         </button>
-        <div className="fox-spot hero-fox">
-          <Fox color={unit.color} on={unit.on} stage={done} crest={unit.kana[0]!.ch} label={`${unit.name}的小狐狸，完成 ${done} 個階段`} />
+      </header>
+      <section className="dock">
+        <div className="dock-in">
+          <div className="dock-row">
+            <h1>
+              <span className="kana">{unit.name}</span>
+              <small>{SCRIPT[unit.script]}</small>
+            </h1>
+            <p className="dock-kana kana">
+              {rowsOf(unit).map((row) => (
+                <span key={row[0]!.ch}>{row.map((k) => k.ch).join(' ')}</span>
+              ))}
+            </p>
+          </div>
+          <ol className="stages">
+            {STAGES.map((name, i) => (
+              <li key={name}>
+                <button disabled={i > done} aria-current={i === done ? 'step' : undefined} aria-label={i < done ? `${name}，已完成` : name} onClick={() => start(lesson(unit, i as Stage))}>
+                  <Lantern lit={i < done} />
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button className="main" onClick={() => start(lesson(unit, stage))}>
+            {done > 2 ? '再練一次' : `開始${STAGES[stage]}`}
+          </button>
         </div>
-        <h1>
-          <span className="kana">{unit.name}</span>
-          <small>{SCRIPT[unit.script]}</small>
-        </h1>
-        <p className="hero-kana kana">
-          {rowsOf(unit).map((row) => (
-            <span key={row[0]!.ch}>{row.map((k) => k.ch).join(' ')}</span>
-          ))}
-        </p>
-        <ol className="stages">
-          {STAGES.map((name, i) => (
-            <li key={name}>
-              <button disabled={i > done} aria-current={i === done ? 'step' : undefined} onClick={() => start(lesson(unit, i as Stage))}>
-                {i < done && <Icon name="check" />}
-                {name}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <button className="main" onClick={() => start(lesson(unit, stage))}>
-          {done > 2 ? '再練一次' : `開始${STAGES[stage]}`}
-        </button>
       </section>
-      {!installed() && touchDevice() && !s.hideInstall && <Install onHide={() => setState({ hideInstall: true })} />}
-      {(['h', 'k'] as Script[]).map((script) => (
-        <section className="shelf" key={script}>
-          <h2>{SCRIPT[script]}</h2>
-          {(['plain', 'voiced', 'blend'] as Kind[]).map((kind) => (
-            <div key={kind}>
-              <KindTitle kind={kind} script={script} />
-              <ul>
-                {UNITS.filter((u) => u.script === script && u.kind === kind).map((u) => {
-                  const open = isOpen(s, u)
-                  return (
-                    <li key={u.id}>
-                      <button
-                        aria-label={`${u.name}，${open ? `完成 ${stagesDone(s, u)} 個階段` : '還沒開放'}`}
-                        aria-pressed={u === unit}
-                        disabled={!open}
-                        data-unit={u.id}
-                        onClick={() => {
-                          setPicked(u.id)
-                          top.current?.scrollTo({ top: 0, behavior: 'smooth' })
-                        }}
-                      >
-                        <Fox color={u.color} on={u.on} stage={stagesDone(s, u)} crest={u.kana[0]!.ch} bare={!open} />
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ))}
-        </section>
-      ))}
-      <p className="legend">認識、手寫、活用每完成一個，小狐狸就多長一條尾巴。三個都完成，尾巴尖會變成金色。平假名的清音學完後，濁音和片假名會一起開放，先學哪個都可以。</p>
-      {settings && <Settings onClose={() => setSettings(false)} />}
+      {sheet === 'settings' && <Settings onClose={close} />}
+      {sheet === 'lights' && <Lights onClose={close} />}
+      {sheet === 'install' && (
+        <Sheet title="先加到主畫面再開始" onClose={close}>
+          <p>在 Safari 按「分享」（有些版本收在「⋯」裡），選「加入主畫面」。之後離線也能用，進度會存在主畫面的 App 裡。</p>
+          <button className="main" onClick={() => (setState({ hideInstall: true }), close())}>
+            知道了
+          </button>
+        </Sheet>
+      )}
     </div>
   )
 }
 
-function Install({ onHide }: { onHide: () => void }) {
+/** What the lanterns mean, and a short cut to each stretch of the path. */
+function Lights({ onClose }: { onClose: () => void }) {
+  const s = useStore()
   return (
-    <aside className="install">
-      <Icon name="share" />
-      <div>
-        <h2>先加到主畫面再開始</h2>
-        <p>在 Safari 按「分享」（有些版本收在「⋯」裡），選「加入主畫面」。之後離線也能用，進度會存在主畫面的 App 裡。</p>
-        <button className="quiet" onClick={onHide}>
-          知道了
-        </button>
-      </div>
-    </aside>
+    <Sheet title="點亮整座山" onClose={onClose}>
+      <p>每座鳥居是一行假名，有三盞燈：認識、手寫、活用。學完一個階段，小狐狸就點亮一盞。</p>
+      <ul className="ways">
+        {(['h', 'k'] as Script[]).flatMap((script) =>
+          (['plain', 'voiced', 'blend'] as Kind[]).map((kind) => {
+            const units = UNITS.filter((u) => u.script === script && u.kind === kind)
+            const lit = sum(units.map((u) => stagesDone(s, u)))
+            return (
+              <li key={script + kind}>
+                <button onClick={() => (onClose(), showGate(units[0]!.id))}>
+                  <span>
+                    {SCRIPT[script]}
+                    {kind === 'plain' ? '清音' : KINDS[kind].name}
+                  </span>
+                  <small>
+                    {lit} / {units.length * 3}
+                  </small>
+                  <Icon name="next" />
+                </button>
+              </li>
+            )
+          }),
+        )}
+      </ul>
+      <p className="soft">三盞都亮了，這段山路就會蓋滿鳥居。每亮滿五座，小狐狸多長一條尾巴，最多九條。平假名的清音學完後，濁音和片假名會一起開放，先學哪個都可以。</p>
+    </Sheet>
   )
 }
 
@@ -192,21 +206,23 @@ function Detail({ ch, onClose, start }: { ch: string; onClose: () => void; start
   const m = mastery(useStore().cards, ch)
   const [run, setRun] = useState(0)
   const words = [...WORDS.values()].filter((w) => kanaIn(w.kana).includes(ch)).slice(0, 3)
+  const { color, on } = unitOf(ch)
   return (
     <Sheet title={`${ch}　${k.romaji}`} onClose={onClose}>
-      <button className="card card-big" aria-label="重看筆順" onClick={() => (setRun(run + 1), void say(ch))}>
+      <button className="card card-big" style={{ '--field': color, '--on': on } as React.CSSProperties} aria-label="重看筆順" onClick={() => (setRun(run + 1), void say(ch))}>
         {ch.length > 1 ? <Blend ch={ch} run={run} /> : <StrokeAnim ch={ch} origin={k.origin} run={run} />}
       </button>
       <p>{k.tip}</p>
       {k.sound && <p className="soft">發音：{k.sound}</p>}
       {m && (
-        <p className="skills">
+        <ul className="skills">
           {(['read', 'listen', 'write'] as Skill[]).map((x) => (
-            <span key={x} className={m[x] ? 'on' : ''}>
+            <li key={x}>
+              <Lantern lit={m[x]} />
               {SKILL_NAME[x]}：{m[x] ? '記牢' : '練習中'}
-            </span>
+            </li>
           ))}
-        </p>
+        </ul>
       )}
       {words.length > 0 && (
         <ul className="words">
@@ -244,11 +260,19 @@ export function Review({ start }: { start: Start }) {
       <header className="title">
         <h1>複習</h1>
       </header>
-      <section className="due">
+      <section className="due dusk">
+        <View gates={false} />
+        <span className="due-fox">
+          <Fox tails={tailsOf(s)} mood={any && !due ? 'happy' : 'still'} />
+        </span>
         {due > 0 ? (
           <>
             <p>
-              今天該複習 <strong>{due}</strong> 題
+              今天該複習
+              <strong>
+                {due}
+                <small>題</small>
+              </strong>
             </p>
             <button className="main" onClick={() => go(false)}>
               {due > REVIEW_SIZE ? `先做 ${REVIEW_SIZE} 題` : '開始複習'}

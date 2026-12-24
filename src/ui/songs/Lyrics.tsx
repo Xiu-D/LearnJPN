@@ -99,7 +99,7 @@ function WithVideo({ track, lines, marks, onEdit, onBack }: { track: Track; line
         </button>
       </Bar>
       <VideoBox track={track} playing={playing} />
-      <SongMap playing={playing} dots={marks.map((time, i) => ({ key: `${i}`, time, on: !marking && i === line }))} />
+      <SongMap playing={playing} dots={marks.map((time, i) => ({ key: `${i}`, time, on: marking ? i === marks.length - 1 : i === line }))} lit={false} />
       {marking ? (
         <Marking lines={lines} marks={marks} playing={playing} onMark={(m) => setNotes(track.id, { marks: m })} onDone={() => setMarking(false)} />
       ) : (
@@ -198,8 +198,8 @@ function Practice({ lines, tokens, marks, playing, at, setAt, onMark }: { lines:
         <button className="round sg-play" aria-label={loop ? '停止' : '反覆播放這一句'} disabled={!!playing.trouble} onClick={toggle}>
           <Icon name={loop ? 'pause' : 'play'} />
         </button>
-        <button className="round sg-next" aria-label="下一句" disabled={at + 1 >= n} onClick={() => go(at + 1)}>
-          <Icon name="back" />
+        <button className="round" aria-label="下一句" disabled={at + 1 >= n} onClick={() => go(at + 1)}>
+          <Icon name="next" />
         </button>
         <span className="sg-count">
           <b>{at + 1}</b> / {n}

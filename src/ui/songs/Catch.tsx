@@ -4,6 +4,7 @@ import { clock, hands, moment, type SongWord, type Track } from '../../lib/songs
 import { notesOf, setNotes, useNotes } from '../../lib/songs-store'
 import { NO_SONG, getState, songDone } from '../../lib/store'
 import { Icon } from '../bits'
+import { Burst, Lantern } from '../shrine'
 import { Bar, Nudge, Slow, SongMap, Status, VideoBox, useLoop, useVideo, type Playing } from './Player'
 import { lookOf } from './Sleeve'
 
@@ -59,6 +60,7 @@ export function Catch({ track, replay, onBack }: { track: Track; replay: boolean
       <Bar track={track} onBack={onBack}>
         {again && (
           <span className="sg-count" aria-label={`抓到 ${Object.keys(caught).length} 個，共 ${track.words.length} 個`}>
+            <Lantern lit={Object.keys(caught).length > 0} />
             <b>{Object.keys(caught).length}</b> / {track.words.length}
           </span>
         )}
@@ -108,7 +110,7 @@ function Listen({ track, playing, caught, onCatch, onDone }: { track: Track; pla
   }
   return (
     <section className="sg-deck">
-      <Status playing={playing}>聽到哪個字，就拍哪張牌。</Status>
+      <Status playing={playing} caught={Object.keys(caught).length}>聽到哪個字，就拍哪張牌。</Status>
       {early && !playing.moving && <p className="sr-only" role="alert">影片播放時才能抓字。</p>}
       <ul className="sg-hand" key={at}>
         {sets[at]!.map((w) => {
@@ -118,6 +120,7 @@ function Listen({ track, playing, caught, onCatch, onDone }: { track: Track; pla
               <button className={`sg-card ${t === undefined ? '' : 'caught'} ${early && !playing.moving ? 'early' : ''}`} style={{ '--n': w.kana.length } as React.CSSProperties} onClick={() => tap(w)} aria-label={`${w.kana}，${w.zh}${t === undefined ? '' : `，${clock(t)} 抓到`}`} data-key={w.kana}>
                 <strong className="kana">{w.kana}</strong>
                 <small>{t === undefined ? w.zh : clock(t)}</small>
+                {t !== undefined && <Burst />}
               </button>
             </li>
           )

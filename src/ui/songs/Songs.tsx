@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { unlock } from '../../lib/audio'
 import { LEVELS, TRACKS, isKnown, kanaOfSong, trackOf, type Track } from '../../lib/songs'
 import { parseLyrics } from '../../lib/songs-lyrics'
-import { useNotes } from '../../lib/songs-store'
+import { useNotes, type SongNotes } from '../../lib/songs-store'
 import { NO_SONG, useStore, type State } from '../../lib/store'
 import { Icon } from '../bits'
 import type { Plan } from '../Session'
+import { Lantern, View as Hills } from '../shrine'
 import { Catch } from './Catch'
 import { Lyrics } from './Lyrics'
 import { youTube } from './Player'
@@ -20,23 +21,37 @@ const begun = (s: State, t: Track) => t.id in s.songs
 /** The song to go on with: the last one begun that still has words to catch, else the first one untouched. */
 const nextSong = (s: State) => TRACKS.findLast((t) => begun(s, t) && progress(s, t).best < t.words.length) ?? TRACKS.find((t) => !begun(s, t)) ?? TRACKS[0]!
 
+/** The five steps of a song, in order. Each lights a lantern once it has been done. */
+function litSteps(s: State, t: Track, notes: SongNotes) {
+  const { title, best, quiz } = progress(s, t)
+  const lines = notes.text ? parseLyrics(notes.text).length : 0
+  return [title, kanaOfSong(t).every((c) => isKnown(s.cards, c)), best > 0, quiz > 0, lines > 0 && notes.marks.length >= lines]
+}
+
 export function Songs({ onOpen }: { onOpen: (id: string) => void }) {
   const s = useStore()
   const next = nextSong(s)
+  const notes = useNotes(next.id)
   const open = (t: Track) => () => (unlock(), onOpen(t.id))
   return (
     <div className="screen sg-list-page">
       <header className="title">
         <h1>歌曲</h1>
       </header>
-      <button className="sg-hero" style={lookOf(next)} onClick={open(next)}>
+      <button className="sg-hero dusk" onClick={open(next)}>
+        <Hills gates={false} />
+        <span className="sg-cord" aria-hidden="true">
+          {litSteps(s, next, notes).map((lit, i) => (
+            <Lantern key={i} lit={lit} />
+          ))}
+        </span>
         <Sleeve track={next} />
         <span className="sg-hero-text">
-          <span>{begun(s, next) ? '接著聽' : '第一首'}</span>
           <strong className="kana">{next.title}</strong>
           <span>{next.artist}</span>
           <small>{next.why}</small>
         </span>
+        <span className="main">{begun(s, next) ? '接著學這首' : '從這首開始'}</span>
       </button>
       {LEVELS.map((name, level) => (
         <section className="sg-shelf" key={name}>
@@ -49,12 +64,12 @@ export function Songs({ onOpen }: { onOpen: (id: string) => void }) {
                   <button data-song={t.id} onClick={open(t)}>
                     <Sleeve track={t} />
                     <strong className="kana">{t.title}</strong>
-                    <span>{t.from}</span>
+                    <small>{t.from}</small>
                     {best > 0 && (
-                      <span className="sg-best" style={lookOf(t)}>
-                        <progress max={t.words.length} value={best} aria-hidden="true" />
+                      <small className="sg-best">
+                        <Lantern lit />
                         抓到 {best} / {t.words.length}
-                      </span>
+                      </small>
                     )}
                   </button>
                 </li>
@@ -90,12 +105,13 @@ function Home({ track, open, onClose }: { track: Track; open: (v: View) => void;
   const known = kana.filter((c) => isKnown(s.cards, c)).length
   const lines = useMemo(() => parseLyrics(notes.text).length, [notes.text])
   const caught = track.words.filter((w) => w.kana in notes.taps).length
-  const steps: { view: View; name: string; note: string; done: boolean }[] = [
-    { view: 'title', name: '歌名拆解', note: `${track.zh}，學會「${track.grammar.point}」`, done: p.title },
-    { view: 'words', name: '認字', note: `${track.words.length} 個歌裡的字，假名你會 ${known} / ${kana.length}`, done: known === kana.length },
-    { view: 'catch', name: '聽歌抓字', note: p.best ? `最多抓到 ${p.best} / ${track.words.length}，上次 ${p.last}` : '放影片，聽到哪個字就拍哪張牌', done: p.best === track.words.length },
-    { view: 'quiz', name: '小考', note: p.quiz ? `最好答對 ${p.quiz}%` : '看懂、聽懂、拼得出來', done: p.quiz === 100 },
-    { view: 'lyrics', name: '逐句練習', note: lines ? `${lines} 句，標好 ${Math.min(lines, notes.marks.length)} 句` : '貼上你自己的歌詞，一句一句反覆聽', done: lines > 0 && notes.marks.length >= lines },
+  const lit = litSteps(s, track, notes)
+  const steps: { view: View; name: string; note: string }[] = [
+    { view: 'title', name: '歌名拆解', note: `${track.zh}，重點：${track.grammar.point}` },
+    { view: 'words', name: '認字', note: `${track.words.length} 個歌裡的字，假名你會 ${known} / ${kana.length}` },
+    { view: 'catch', name: '聽歌抓字', note: p.best ? `最多抓到 ${p.best} / ${track.words.length}，上次 ${p.last}` : '放影片，聽到哪個字就拍哪張牌' },
+    { view: 'quiz', name: '小考', note: p.quiz ? `最好答對 ${p.quiz}%` : '看懂、聽懂、拼得出來' },
+    { view: 'lyrics', name: '逐句練習', note: lines ? `${lines} 句，標好 ${Math.min(lines, notes.marks.length)} 句` : '貼上你自己的歌詞，一句一句反覆聽' },
   ]
   const next = steps.find((x) => (x.view === 'title' ? !p.title : x.view === 'catch' ? !p.best : x.view === 'quiz' ? !p.quiz : false)) ?? steps[2]!
   return (
@@ -124,26 +140,24 @@ function Home({ track, open, onClose }: { track: Track; open: (v: View) => void;
         {steps.map((x, i) => (
           <li key={x.view}>
             <button data-step={x.view} onClick={() => open(x.view)}>
-              <span className={`sg-n ${x.done ? 'done' : ''}`}>{x.done ? <Icon name="check" /> : i + 1}</span>
+              <Lantern lit={lit[i]!} />
               <span>
                 <strong>{x.name}</strong>
                 <small>{x.note}</small>
               </span>
-              <Icon name="back" />
+              <Icon name="next" />
             </button>
           </li>
         ))}
         {caught > 0 && (
           <li>
             <button data-step="replay" onClick={() => open('replay')}>
-              <span className="sg-n">
-                <Icon name="play" />
-              </span>
+              <Icon name="play" />
               <span>
                 <strong>重聽抓到的字</strong>
                 <small>{caught} 個字，每個都能跳回歌裡那一刻</small>
               </span>
-              <Icon name="back" />
+              <Icon name="next" />
             </button>
           </li>
         )}

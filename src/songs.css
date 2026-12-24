@@ -48,35 +48,65 @@
   padding: 5%;
 }
 
-/* All songs */
+/* All songs. The next one waits under the lanterns of its five steps. */
 .sg-hero {
+  position: relative;
   display: grid;
-  grid-template-columns: 43% 1fr;
+  grid-template-columns: min(38%, 170px) 1fr;
   align-items: center;
+  gap: 12px 16px;
   overflow: hidden;
-  border-radius: 18px;
-  background: var(--field);
-  color: var(--on);
+  padding: 74px 16px 18px;
+  border-radius: 24px;
   text-align: start;
 }
+.sg-hero > * {
+  position: relative;
+}
+.sg-hero > .view {
+  position: absolute;
+  bottom: -40px;
+  height: 300px;
+}
+.sg-cord {
+  position: absolute !important;
+  top: -12px;
+  left: -4%;
+  right: -4%;
+  display: flex;
+  justify-content: space-evenly;
+  height: 66px;
+  border-bottom: 2px solid #0b1120;
+  border-radius: 0 0 50% 50% / 0 0 34px 34px;
+}
+.sg-cord .lantern {
+  align-self: end;
+  width: 24px;
+  margin-bottom: -26px;
+}
+.sg-cord .lantern:is(:first-child, :last-child) {
+  margin-bottom: -14px;
+}
+.sg-cord .lantern:nth-child(3) {
+  margin-bottom: -31px;
+}
 .sg-hero .sleeve {
-  height: 100%;
-  aspect-ratio: auto;
-  min-height: 178px;
-  border-radius: 0;
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.3);
 }
 .sg-hero-text {
   display: grid;
   gap: 2px;
-  padding: 14px 16px 14px 6px;
 }
 .sg-hero-text strong {
   font-size: 1.5rem;
   line-height: 1.25;
 }
 .sg-hero-text small {
-  margin-top: 6px;
+  margin-top: 4px;
   line-height: 1.45;
+}
+.sg-hero .main {
+  grid-column: 1 / -1;
 }
 .sg-shelf {
   margin-top: 28px !important;
@@ -98,30 +128,31 @@
   text-align: start;
 }
 .sg-shelf .sleeve {
-  margin-bottom: 8px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  margin-bottom: 9px;
+  box-shadow: 0 4px 0 var(--edge);
   transition: transform 0.1s;
 }
 .sg-shelf button:active .sleeve {
-  transform: scale(0.97);
+  transform: translateY(3px);
 }
 .sg-shelf strong {
   font-size: 1.1rem;
   line-height: 1.35;
 }
-.sg-shelf span:not(.sleeve, .sleeve *) {
+.sg-shelf small {
   color: var(--soft);
   font-size: 0.85rem;
   line-height: 1.4;
 }
-.sg-best {
+.sg-shelf .sg-best {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 7px;
+  margin-top: 5px;
+  color: var(--ink);
 }
-.sg-best progress {
-  flex: 1;
+.sg-best .lantern {
+  width: 14px;
 }
 .sg-legal {
   margin-top: 26px !important;
@@ -129,24 +160,6 @@
 }
 .sg-legal a {
   color: inherit;
-}
-
-.sg-stage progress,
-.sg-best progress {
-  height: 8px;
-  appearance: none;
-  border: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--line);
-}
-:is(.sg-stage, .sg-best) progress::-webkit-progress-bar {
-  background: var(--line);
-}
-:is(.sg-stage, .sg-best) progress::-webkit-progress-value {
-  border-radius: 4px;
-  background: var(--field);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
 }
 
 /* One song */
@@ -193,9 +206,9 @@
 }
 .sg-steps button {
   display: grid;
-  grid-template-columns: 40px 1fr 24px;
+  grid-template-columns: 30px 1fr 24px;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
   min-height: 68px;
   padding: 10px 0;
@@ -216,24 +229,10 @@
   line-height: 1.4;
 }
 .sg-steps button > .icon {
-  transform: scaleX(-1);
+  justify-self: center;
+}
+.sg-steps button > .icon:last-child {
   color: var(--soft);
-}
-.sg-n {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--tint);
-  font-size: 1.1rem;
-}
-.sg-n.done {
-  background: var(--field);
-  color: var(--on);
-}
-.sg-n .icon {
-  width: 1.1em;
 }
 
 /* Activities */
@@ -250,15 +249,17 @@
   flex: none;
   display: grid;
   grid-template-columns: 48px 1fr auto;
-  align-items: center;
-  gap: 2px;
-  padding: var(--safe-t) 14px 0 4px;
 }
 .sg-bar h1 {
   font-size: 1.15rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sg-count .lantern {
+  align-self: center;
+  width: 17px;
+  margin-inline-end: 5px;
 }
 .sg-count {
   display: flex;
@@ -273,9 +274,11 @@
   flex: none;
   align-self: center;
   /* 200 by 200 is the least YouTube allows. */
-  width: min(100%, 720px, max(356px, 46vh * 16 / 9));
+  width: min(100%, 720px, max(356px, 36vh * 16 / 9));
   aspect-ratio: 16 / 9;
   min-height: 200px;
+  /* Clear of the beam's shadow: nothing may lie on the player. */
+  margin-top: 8px;
   background: #000;
   color: #fff;
 }
@@ -302,37 +305,57 @@
   flex: 1;
   background: #fff;
   color: #1d1a26;
-  font-size: 1rem;
+  padding-inline: 0.3em;
+  font-size: 0.95rem;
+  white-space: nowrap;
   text-decoration: none;
 }
 .sg-map {
   flex: none;
   position: relative;
-  height: 14px;
-  background: color-mix(in srgb, var(--on) 22%, var(--field));
+  height: 34px;
+  background: #1f2650;
+  /* The glow must not reach the player above. */
+  clip-path: inset(0 0 -60px);
+}
+.sg-map::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0 auto;
+  height: 2px;
+  background: #6c6fa8;
 }
 .sg-played {
   position: absolute;
-  inset: 0 auto 0 0;
-  background: color-mix(in srgb, var(--on) 48%, var(--field));
+  inset: 5px auto auto 0;
+  height: 2px;
+  background: var(--lamp);
 }
-.sg-dot {
+.sg-lamp {
   position: absolute;
-  top: 2px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: var(--on);
-  box-shadow: 0 0 0 1.5px var(--field);
-  animation: sg-land 0.35s cubic-bezier(0.3, 1.7, 0.5, 1);
+  top: 5px;
+  width: 17px;
+  margin-left: -8.5px;
+  line-height: 0;
+  transform-origin: 50% 0;
+  animation: sg-land 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
 }
-.sg-dot.on {
-  transform: scale(1.5);
+.sg-map .lantern {
+  width: 100%;
+  --lamp-off: #6b5f8c;
+  --roof: #0b1120;
+}
+.sg-lamp.on {
+  z-index: 1;
+  transform: scale(1.2);
+}
+.sg-map-full .sg-lamp {
+  width: 11px;
+  margin-left: -5.5px;
 }
 @keyframes sg-land {
   from {
-    transform: translateY(26px) scale(0.2);
+    transform: translateY(40px) scale(0.2);
   }
 }
 .sg-deck {
@@ -344,6 +367,7 @@
   width: min(100%, 720px);
   margin-inline: auto;
   padding: 6px 12px calc(var(--safe-b) + 8px);
+  clip-path: inset(0 -20px -20px);
 }
 .sg-status {
   flex: none;
@@ -374,25 +398,27 @@
   grid-auto-rows: 1fr;
   gap: 8px;
 }
+/* Karuta cards. A caught one is lit, like everything the fox has reached. */
 .sg-card {
+  position: relative;
   display: grid;
   align-content: center;
   justify-items: center;
   width: 100%;
   height: 100%;
-  min-height: 48px;
-  padding: 2px 8px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--ink);
+  min-height: 44px;
+  padding: 2px 8px 5px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 6px var(--field), 0 4px 0 rgb(0 0 0 / 0.22);
   line-height: 1.2;
-  transition: transform 0.08s;
 }
 .sg-card:active {
-  transform: scale(0.96);
+  transform: translateY(3px);
 }
 .sg-card strong {
-  font-size: min(clamp(1.35rem, 4.6vh, 2.5rem), (50vw - 34px) / var(--n));
+  font-size: min(clamp(1.35rem, 4.6vh, 2.5rem), (50vw - 40px) / var(--n));
   white-space: nowrap;
 }
 .sg-card small {
@@ -400,14 +426,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--soft);
+  color: var(--paper-soft);
 }
-/* The card was taken: only its place stays on the table. */
+@media (max-height: 600px) {
+  .sg-video {
+    margin-top: 6px;
+  }
+  .sg-map {
+    height: 28px;
+  }
+  .sg-deck {
+    gap: 5px;
+    padding-top: 3px;
+  }
+  .sg-status {
+    min-height: 32px;
+  }
+  .sg-hand {
+    gap: 6px;
+  }
+  .sg-card {
+    padding: 0 6px 4px;
+    line-height: 1.05;
+  }
+}
 .sg-card.caught {
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--on);
-  color: var(--on);
-  animation: sg-slap 0.3s;
+  color: var(--lamp-ink);
+  background: radial-gradient(circle, var(--lamp-pale) 20%, var(--lamp));
+  box-shadow: inset 0 0 0 3px #e69a13, 0 4px 0 rgb(0 0 0 / 0.22);
+  animation: sg-slap 0.35s;
 }
 .sg-card.caught small {
   color: inherit;
@@ -419,7 +466,6 @@
 @keyframes sg-slap {
   30% {
     transform: scale(1.08) rotate(-2deg);
-    background: var(--panel);
   }
 }
 @keyframes sg-no {
@@ -528,17 +574,16 @@
   font-size: 1.15rem;
 }
 
-/* Taking the title apart */
-.sg-title-top {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 16px;
-  padding: 10px 16px;
-  text-align: center;
-  font-size: 1.15rem;
+/* Taking the title apart, and the quiz: under the gate, like a lesson */
+.sg-frame .stage {
+  gap: 14px;
+}
+.sg-title-card {
+  gap: 4px;
+  padding: 12px 14px 16px;
+}
+.sg-title-card > b {
+  font-size: 1.5rem;
 }
 .sg-parts {
   display: flex;
@@ -550,41 +595,25 @@
   display: grid;
   justify-items: center;
   min-width: 34px;
-  padding: 6px 3px 10px;
-  border-bottom: 4px solid color-mix(in srgb, var(--on) 30%, transparent);
+  padding: 4px 3px 8px;
+  border-bottom: 5px solid color-mix(in srgb, var(--field) 28%, var(--paper));
   line-height: 1.25;
 }
 .sg-parts strong {
-  font-size: min(3.4rem, (100vw - 90px) / var(--n));
+  font-size: min(3.2rem, (100vw - 138px) / var(--n));
   white-space: nowrap;
 }
 .sg-parts small {
   min-height: 1.4em;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 .sg-parts .on {
-  border-color: var(--on);
-  background: color-mix(in srgb, var(--on) 14%, transparent);
+  border-color: var(--field);
+  background: color-mix(in srgb, var(--field) 16%, var(--paper));
   border-radius: 10px 10px 0 0;
 }
-.sg-title-panel {
-  flex: none;
-  min-height: 268px;
-  align-content: space-between;
-}
-.sg-recap {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  align-items: baseline;
-  gap: 6px 16px;
-}
-.sg-recap li {
-  display: contents;
-}
-.sg-recap strong {
-  font-size: 1.35rem;
-}
-.sg-title-panel h2 {
+.sg-point {
   font-size: 1.5rem;
   line-height: 1.3;
 }
@@ -596,7 +625,7 @@
 }
 .sg-fact strong {
   display: block;
-  font-size: 2.2rem;
+  font-size: 2rem;
   line-height: 1.25;
 }
 .sg-fact span {
@@ -621,54 +650,41 @@
 .sg-examples strong {
   font-size: 1.2rem;
 }
-.sg-slots,
-.sg-tiles {
+.sg-frame .slots {
+  gap: 6px 4px;
+}
+.sg-frame .slots .tile {
+  min-width: min(54px, (100vw - 66px) / 7);
+  padding-inline: 4px;
+}
+.sg-frame .tiles .tile {
+  min-width: min(54px, (100vw - 90px) / 6);
+}
+.sg-frame .option {
+  min-height: 68px;
+  padding: 4px 10px 9px;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.sg-frame .option.kana {
+  font-size: 1.55rem;
+}
+.sg-frame .quiet.sg-help {
+  color: var(--paper-soft);
+}
+.sg-frame .round-big {
+  width: 88px;
+  height: 88px;
+}
+.sg-two {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 7px;
-}
-.sg-slots button {
-  min-width: 44px;
-  min-height: 50px;
-  padding: 0 7px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 1.6rem;
-}
-.sg-slots .empty {
-  background: color-mix(in srgb, var(--on) 14%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--on) 45%, transparent);
-}
-.sg-slots.right button {
-  background: var(--good-tint);
-}
-.sg-slots.wrong button {
-  background: var(--bad-tint);
-}
-.sg-slots.wrong {
-  animation: sg-no 0.3s;
-}
-.sg-tiles {
-  align-content: center;
-  min-height: 124px;
-}
-.sg-tiles .tile {
-  min-width: min(56px, (100vw - 76px) / 6);
-}
-.sg-tiles .tile:disabled {
-  opacity: 0.2;
+  gap: 10px;
 }
 
 /* The words */
 .sg-paper {
   background: var(--bg);
   color: var(--ink);
-}
-.sg-paper .sg-bar {
-  background: var(--field);
-  color: var(--on);
 }
 .sg-scroll {
   flex: 1;
@@ -682,7 +698,14 @@
 }
 .sg-known progress {
   width: 100%;
-  height: 10px;
+}
+.sg-known progress,
+.sg-known progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.sg-known progress::-webkit-progress-value {
+  background: var(--lamp);
+  box-shadow: inset 0 0 0 1.5px #e69a13;
 }
 .sg-words {
   margin-top: 14px;
@@ -722,9 +745,9 @@
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
 .sg-kana .lit {
-  background: var(--field);
-  color: var(--on);
-  box-shadow: none;
+  color: var(--lamp-ink);
+  background: radial-gradient(circle, var(--lamp-pale) 20%, var(--lamp));
+  box-shadow: inset 0 0 0 1.5px #e69a13;
 }
 .sg-kana .extra {
   box-shadow: none;
@@ -747,88 +770,6 @@
   margin-top: 4px;
   font-size: 0.9rem;
   color: var(--soft);
-}
-
-/* Quiz */
-.sg-ask {
-  font-size: 1.3rem;
-}
-.sg-word {
-  font-size: min(3.4rem, (100vw - 120px) / var(--n));
-  line-height: 1.3;
-  white-space: nowrap;
-}
-.sg-clue {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 1.35rem;
-}
-.sg-clue .pic {
-  font-size: 2.6rem;
-}
-.sg-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.sg-options .option {
-  min-height: 72px;
-  padding: 6px 10px;
-  font-size: 1.05rem;
-  line-height: 1.35;
-}
-.sg-options .option.kana {
-  font-size: 1.5rem;
-}
-.sg-options .right {
-  background: var(--good-tint);
-  box-shadow: inset 0 0 0 3px var(--good);
-}
-.sg-options .wrong {
-  background: var(--bad-tint);
-  box-shadow: inset 0 0 0 3px var(--bad);
-}
-.sg-verdict {
-  position: absolute;
-  inset: auto 0 0;
-  display: grid;
-  gap: 10px;
-  padding: 16px max(18px, 50% - 270px) calc(var(--safe-b) + 16px);
-  background: var(--bad-tint);
-  color: var(--ink);
-}
-.sg-verdict.right {
-  background: var(--good-tint);
-}
-.sg-verdict strong {
-  display: block;
-  font-size: 1.2rem;
-  color: var(--bad);
-}
-.sg-verdict.right strong {
-  color: var(--good);
-}
-.sg-verdict .kana {
-  font-size: 1.25rem;
-}
-.sg-fox-big {
-  width: min(44vw, 26vh, 200px);
-}
-.sg-score {
-  font-size: 1.5rem;
-}
-.sg-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.sg-chips button {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 12px;
-  background: var(--tint);
-  font-size: 1.2rem;
 }
 
 /* The learner's own lyrics */
@@ -862,10 +803,6 @@
 }
 .sg-paste .main:disabled {
   opacity: 0.4;
-}
-.sg-two {
-  display: flex;
-  gap: 10px;
 }
 .sg-now {
   flex: 1;
@@ -956,12 +893,13 @@
   gap: 8px;
 }
 .sg-picks button {
-  min-height: 44px;
+  min-height: 48px;
   min-width: 48px;
-  padding: 2px 14px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--ink);
+  padding: 2px 14px 5px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.22);
   font-size: 1.25rem;
 }
 .sg-picks button:disabled {
@@ -969,6 +907,7 @@
 }
 .sg-picks .wrong {
   background: var(--bad-tint);
+  color: var(--ink);
   animation: sg-no 0.3s;
 }
 .sg-transport .round {
@@ -980,9 +919,6 @@
 .sg-transport .sg-play {
   background: var(--on);
   color: var(--field);
-}
-.sg-next .icon {
-  transform: scaleX(-1);
 }
 .sg-transport .sg-count {
   flex: 1;

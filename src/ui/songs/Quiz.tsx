@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cue, say, stopAll } from '../../lib/audio'
 import { buildQuiz, type Question, type Track } from '../../lib/songs'
 import { notesOf } from '../../lib/songs-store'
-import { answered, songDone } from '../../lib/store'
+import { answered, getState, songDone, tailsOf } from '../../lib/store'
 import { SayButton } from '../bits'
+import { Hang, Panel } from '../exercises'
 import { Fox } from '../Fox'
-import { Bar } from './Player'
+import { Party } from '../Session'
+import { Burst, View } from '../shrine'
+import { Frame, useStreak } from './Player'
 import { lookOf } from './Sleeve'
 
 const ASK: Record<Question['t'], string> = { mean: '這個字是什麼意思？', sound: '聽到哪一個？', spell: '拼出這個字' }
@@ -21,7 +24,7 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
   const [at, setAt] = useState(0)
   const [ok, setOk] = useState<boolean | null>(null)
   const [missed, setMissed] = useState<string[]>([])
-  const streak = useRef(0)
+  const { cheer, react, calm, restart } = useStreak()
   const timer = useRef(0)
   const q = list[at]
   useEffect(() => () => (clearTimeout(timer.current), stopAll()), [])
@@ -29,92 +32,107 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
   const next = () => {
     clearTimeout(timer.current)
     setOk(null)
+    calm()
     setAt(at + 1)
     if (at + 1 === list.length) {
       cue('done')
       songDone(track.id, (p) => ({ quiz: Math.max(p.quiz, Math.round((100 * (list.length - missed.length)) / list.length)) }))
     }
   }
+  const nextRef = useRef(next)
+  nextRef.current = next
   const answer = (right: boolean) => {
     if (ok !== null || !q) return
-    streak.current = right ? streak.current + 1 : 0
-    cue(right ? 'right' : 'wrong', streak.current)
+    react(right)
     answered(null, right)
     setOk(right)
     if (right) timer.current = window.setTimeout(() => nextRef.current(), 1300)
     else setMissed([...missed, q.word.kana])
   }
-  const nextRef = useRef(next)
-  nextRef.current = next
 
-  if (!q) {
-    const right = list.length - missed.length
+  if (!q)
     return (
-      <main className="sg-stage" style={lookOf(track)}>
-        <Bar track={track} title="小考" onBack={onBack} />
+      <main className="session finish dusk" style={lookOf(track)}>
+        <View gates={false} />
+        <Party size={missed.length ? 1 : 3} />
         <div className="stage">
-          <span className="sg-fox-big">
-            <Fox mood="happy" stage={missed.length ? 2 : 3} color={track.look.field} on={track.look.on} />
-          </span>
-          <h2 className="sg-score">
-            {list.length} 題答對 {right} 題
-          </h2>
+          <div className="rite rite-free">
+            <span className="rite-fox">
+              <Fox mood="happy" tails={tailsOf(getState())} color={track.look.field} on={track.look.on} />
+            </span>
+          </div>
+          <h1 className="sg-score">
+            {list.length} 題答對 {list.length - missed.length} 題
+          </h1>
         </div>
         <div className="panel">
           {missed.length > 0 && (
-            <ul className="sg-chips kana">
-              {missed.map((k) => (
-                <li key={k}>
-                  <button onClick={() => void say(k)}>
+            <>
+              <p>這些再多看一眼：</p>
+              <ul className="missed kana">
+                {missed.map((k) => (
+                  <li key={k}>
                     {k} <small>{track.words.find((w) => w.kana === k)!.zh}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           <button className="main" onClick={onSong}>
             回到歌裡再抓一次
           </button>
-          <button
-            className="second"
-            onClick={() => {
-              setRound({ n: round.n + 1, weak: missed })
-              setAt(0)
-              setMissed([])
-              streak.current = 0
-            }}
-          >
-            再考一次
-          </button>
+          <div className="sg-two">
+            <button
+              className="second"
+              onClick={() => {
+                setRound({ n: round.n + 1, weak: missed })
+                setAt(0)
+                setMissed([])
+                restart()
+              }}
+            >
+              再考一次
+            </button>
+            <button className="second" onClick={onBack}>
+              完成
+            </button>
+          </div>
         </div>
       </main>
     )
-  }
   return (
-    <main className="sg-stage" style={lookOf(track)}>
-      <Bar track={track} title="小考" onBack={onBack}>
+    <Frame
+      track={track}
+      title="小考"
+      onBack={onBack}
+      cheer={cheer}
+      end={
         <span className="sg-count">
           <b>{at + 1}</b> / {list.length}
         </span>
-      </Bar>
-      {/* data-q lets tools/e2e.mjs know the right answer. */}
+      }
+      foot={
+        ok !== null && (
+          <footer className={`verdict ${ok ? 'verdict-ok' : ''}`} role="status">
+            <p>
+              <strong>{ok ? '答對了' : '再記一次'}</strong>
+              {ok ? (
+                cheer.streak > 1 && <span className="streak">連對 {cheer.streak} 題</span>
+              ) : (
+                <span>
+                  <span className="kana">{q.word.kana}</span> 是「{q.word.zh}」
+                </span>
+              )}
+            </p>
+            <button className="main" onClick={next}>
+              繼續
+            </button>
+          </footer>
+        )
+      }
+    >
       <Ask key={`${round.n}-${at}`} q={q} ok={ok} onAnswer={answer} />
-      {ok !== null && (
-        <footer className={`sg-verdict ${ok ? 'right' : ''}`} role="status">
-          <p>
-            <strong>{ok ? '答對了' : '再記一次'}</strong>
-            {!ok && (
-              <span>
-                <span className="kana">{q.word.kana}</span> 是「{q.word.zh}」
-              </span>
-            )}
-          </p>
-          <button className="main" onClick={next}>
-            繼續
-          </button>
-        </footer>
-      )}
-    </main>
+    </Frame>
   )
 }
 
@@ -142,57 +160,68 @@ function Ask({ q, ok, onAnswer }: { q: Question; ok: boolean | null; onAnswer: (
   }
   return (
     <>
+      {/* data-q lets tools/e2e.mjs know the right answer. */}
       <div className="stage" data-q={JSON.stringify({ t: q.t, word: word.kana, answer: q.t === 'spell' ? q.answer : undefined })}>
-        <h2 className="sg-ask">{ASK[q.t]}</h2>
-        {q.t === 'mean' && (
-          <div className="card">
-            <strong className="kana sg-word" style={{ '--n': word.kana.length } as React.CSSProperties}>
-              {word.kana}
-            </strong>
+        <Hang>
+          <div className={`card card-ask ${ok === null ? '' : 'swing'}`}>
+            <h2 className="ask">{ASK[q.t]}</h2>
+            {q.t === 'mean' && (
+              <strong className="kana word-big" style={{ '--letters': word.kana.length } as React.CSSProperties}>
+                {word.kana}
+              </strong>
+            )}
+            {q.t === 'sound' && (
+              <>
+                <SayButton text={word.kana} big />
+                {/* Clips can be missing, and phones muted. */}
+                {help ? (
+                  <p className="sg-help">意思是「{word.zh}」</p>
+                ) : (
+                  <button className="quiet sg-help" onClick={() => setHelp(true)}>
+                    聽不到，看中文
+                  </button>
+                )}
+              </>
+            )}
+            {q.t === 'spell' && (
+              <div className="spell">
+                {word.pic && <span className="pic">{word.pic}</span>}
+                <b>{word.zh}</b>
+              </div>
+            )}
+          </div>
+        </Hang>
+        {q.t === 'spell' && (
+          <div className={`slots kana ${ok === null ? '' : ok ? 'right' : 'wrong'}`} aria-label="你的答案">
+            {q.answer.map((_, n) => (
+              <button key={n} className="tile" disabled={ok !== null || slots[n] === undefined} aria-label={slots[n] === undefined ? '空格' : `拿掉 ${q.tiles[slots[n]!]}`} onClick={() => setSlots(slots.filter((_, x) => x !== n))}>
+                {slots[n] === undefined ? '' : q.tiles[slots[n]!]}
+              </button>
+            ))}
+            {ok && <Burst />}
           </div>
         )}
-        {q.t === 'sound' && (
-          <>
-            <SayButton text={word.kana} big />
-            {/* Clips can be missing, and phones muted. */}
-            {help ? <p>意思是「{word.zh}」</p> : <button className="quiet" onClick={() => setHelp(true)}>聽不到，看中文</button>}
-          </>
-        )}
-        {q.t === 'spell' && (
-          <>
-            <p className="sg-clue">
-              {word.pic && <span className="pic">{word.pic}</span>}
-              {word.zh}
-            </p>
-            <div className={`sg-slots kana ${ok === null ? '' : ok ? 'right' : 'wrong'}`} aria-label="你的答案">
-              {q.answer.map((_, n) => (
-                <button key={n} className={slots[n] === undefined ? 'empty' : ''} disabled={ok !== null || slots[n] === undefined} aria-label={slots[n] === undefined ? '空格' : `拿掉 ${q.tiles[slots[n]!]}`} onClick={() => setSlots(slots.filter((_, x) => x !== n))}>
-                  {slots[n] === undefined ? '' : q.tiles[slots[n]!]}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
       </div>
-      <div className="panel">
+      <Panel>
         {q.t === 'spell' ? (
-          <div className="sg-tiles kana">
+          <div className="tiles">
             {q.tiles.map((c, i) => (
-              <button key={i} className="tile" data-key={c} disabled={slots.includes(i) || ok !== null} onClick={() => put(i)}>
+              <button key={i} className={`tile kana ${slots.includes(i) ? 'used' : ''}`} data-key={c} disabled={slots.includes(i) || ok !== null} onClick={() => put(i)}>
                 {c}
               </button>
             ))}
           </div>
         ) : (
-          <div className="sg-options">
+          <div className="options">
             {q.options.map((o) => (
               <button key={o.kana} data-key={o.kana} disabled={picked !== null} className={`option ${q.t === 'sound' ? 'kana' : ''} ${picked && o.kana === word.kana ? 'right' : picked === o.kana ? 'wrong' : ''}`} onClick={() => pick(o.kana)}>
                 {q.t === 'sound' ? o.kana : o.zh}
+                {picked && ok && o.kana === word.kana && <Burst />}
               </button>
             ))}
           </div>
         )}
-      </div>
+      </Panel>
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loudness } from '../src/lib/recorder'
-import { isOpen, nextUnit, parse, type State } from '../src/lib/store'
+import { isOpen, nextUnit, parse, tailsOf, type State } from '../src/lib/store'
 import { UNITS } from '../src/data/course'
 
 describe('saved data', () => {
@@ -42,6 +42,14 @@ describe('opening order', () => {
     // Someone already in katakana is not sent back to hiragana.
     expect(nextUnit(at({ ...plain, 'k-a': 3 })).id).toBe('k-k')
     expect(nextUnit(at(Object.fromEntries(UNITS.map((u) => [u.id, 3])))).id).toBe('h-a')
+  })
+})
+
+describe('tails', () => {
+  it('grow with every five rows completed, to nine at the summit', () => {
+    const tails = (rows: number, stages = 3) => tailsOf({ ...parse('{"v":1}')!, done: Object.fromEntries(UNITS.slice(0, rows).map((u) => [u.id, stages])) })
+    expect([0, 4, 5, 10, UNITS.length].map((n) => tails(n))).toEqual([1, 1, 2, 3, 9])
+    expect(tails(5, 2)).toBe(1)
   })
 })
 

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { stopAll } from '../../lib/audio'
+import { cue, stopAll } from '../../lib/audio'
 import { clock, type Track } from '../../lib/songs'
 import { openVideo, type Phase, type Trouble, type Video } from '../../lib/video'
-import { Icon } from '../bits'
-import { Fox } from '../Fox'
+import { Cheer, Icon } from '../bits'
+import { Fox, type Mood } from '../Fox'
+import { Party } from '../Session'
+import { Lantern, View } from '../shrine'
+import { lookOf } from './Sleeve'
 
 const TROUBLE: Record<Trouble, string> = {
   offline: '影片沒有載入。影片放在 YouTube，要連上網路才能播放。',
@@ -104,22 +107,26 @@ export interface Dot {
   time: number
   on?: boolean
 }
-/** The song as one line, with a mark at every moment the learner caught. */
-export function SongMap({ playing, dots }: { playing: Playing; dots: Dot[] }) {
+/** The song as a cord from its start to its end. Every moment the learner caught hangs a lantern on it. */
+export function SongMap({ playing, dots, lit = true }: { playing: Playing; dots: Dot[]; lit?: boolean }) {
   const length = playing.video.current?.length() || Math.max(240, ...dots.map((d) => d.time + 20))
   const at = (t: number) => `${Math.min(100, (t / length) * 100)}%`
+  // Whole lanterns, also at the very start and end.
+  const hang = (t: number) => `clamp(9px, ${at(t)}, 100% - 9px)`
   return (
-    <div className="sg-map" role="img" aria-label={`這首歌裡標了 ${dots.length} 個地方`}>
+    <div className={`sg-map ${dots.length > 20 ? 'sg-map-full' : ''}`} role="img" aria-label={`這首歌裡標了 ${dots.length} 個地方`}>
       <i className="sg-played" style={{ width: at(playing.time) }} />
       {dots.map((d) => (
-        <i key={d.key} className={`sg-dot ${d.on ? 'on' : ''}`} style={{ left: at(d.time) }} />
+        <span key={d.key} className={`sg-lamp ${d.on ? 'on' : ''}`} style={{ left: hang(d.time) }}>
+          <Lantern lit={lit || !!d.on} />
+        </span>
       ))}
     </div>
   )
 }
 
 /** One line that says what to do now. */
-export function Status({ playing, children, start = '按影片的播放鍵，歌就會開始。', trouble = '先按牌聽發音，影片能播了再來抓字。' }: { playing: Playing; children: React.ReactNode; start?: string; trouble?: string }) {
+export function Status({ playing, children, start = '按影片的播放鍵，歌就會開始。', trouble = '先按牌聽發音，影片能播了再來抓字。', caught = 0 }: { playing: Playing; children: React.ReactNode; start?: string; trouble?: string; caught?: number }) {
   const { phase, moving, time } = playing
   // "Playing" while the time stands still for a while means an advert.
   const [stuck, setStuck] = useState(false)
@@ -129,10 +136,17 @@ export function Status({ playing, children, start = '按影片的播放鍵，歌
     const t = setTimeout(() => setStuck(true), 1500)
     return () => clearTimeout(t)
   }, [waiting])
+  const [glad, setGlad] = useState(false)
+  useEffect(() => {
+    if (!caught) return
+    setGlad(true)
+    const t = setTimeout(() => setGlad(false), 1000)
+    return () => clearTimeout(t)
+  }, [caught])
   return (
     <p className="sg-status" aria-live="polite">
-      <span className="sg-fox">
-        <Fox face mood={moving ? 'sing' : 'still'} />
+      <span className="sg-fox" key={glad ? caught : 0}>
+        <Fox face mood={glad ? 'happy' : moving ? 'sing' : 'still'} />
       </span>
       <span>{playing.trouble ? trouble : phase === 'loading' ? '影片載入中…' : moving ? children : stuck ? '等廣告播完，歌曲開始才算時間。' : phase === 'ended' ? '這首播完了。' : phase === 'playing' ? '載入中…' : start}</span>
       {(moving || time > 0) && !playing.trouble && <time>{clock(time)}</time>}
@@ -161,7 +175,7 @@ export function Nudge({ playing, on }: { playing: Playing; on: boolean }) {
 
 export function Bar({ track, title, onBack, children }: { track: Track; title?: string; onBack: () => void; children?: React.ReactNode }) {
   return (
-    <header className="sg-bar">
+    <header className="session-top beam sg-bar">
       <button className="round round-clear" aria-label={`回到${track.title}`} onClick={onBack}>
         <Icon name="back" />
       </button>
@@ -178,5 +192,38 @@ export function Slow({ playing }: { playing: Playing }) {
     <button className="sg-toggle" aria-pressed={slow} onClick={() => (setSlow(!slow), playing.video.current?.setRate(slow ? 1 : 0.75))}>
       放慢
     </button>
+  )
+}
+
+/** Right answers in a row, with the sounds and sights lessons have for them. */
+export function useStreak() {
+  const run = useRef(0)
+  const [cheer, setCheer] = useState<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
+  const react = (ok: boolean) => {
+    run.current = ok ? run.current + 1 : 0
+    if (ok) cue('right', run.current)
+    else cue('wrong')
+    setCheer((c) => ({ mood: ok ? 'happy' : 'fall', streak: run.current, beat: c.beat + 1 }))
+  }
+  const calm = () => setCheer((c) => ({ ...c, mood: 'still' }))
+  return { cheer, react, calm, restart: () => ((run.current = 0), calm()) }
+}
+
+/** The gate a lesson is held under, for the parts of a song without a video. */
+export function Frame({ track, title, end, onBack, cheer, foot, children }: { track: Track; title: string; end?: React.ReactNode; onBack: () => void; cheer: ReturnType<typeof useStreak>['cheer']; foot?: React.ReactNode; children: React.ReactNode }) {
+  const { streak, mood, beat } = cheer
+  const size = mood !== 'happy' || !streak ? 0 : streak % 10 === 0 ? 3 : streak % 5 === 0 ? 2 : streak === 3 ? 1 : 0
+  return (
+    <main className="session lesson sg-frame" style={lookOf(track)}>
+      <View />
+      <Bar track={track} title={title} onBack={onBack}>
+        {end}
+      </Bar>
+      {size > 0 && <Party key={beat} size={size} />}
+      <Cheer value={cheer}>
+        <div className="exercise">{children}</div>
+      </Cheer>
+      {foot}
+    </main>
   )
 }

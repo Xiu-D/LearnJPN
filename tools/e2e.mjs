@@ -79,6 +79,8 @@ async function open(name, options = {}, state, init, arg) {
   page.setDefaultTimeout(8000)
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
+  // The mountain is large: wait until it has been painted.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))))
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
@@ -178,13 +180,13 @@ async function song(name, track, options) {
   await rest(200)
   await shot('title')
   for (let i = 1; i < track.parts.length; i++) await button('下一塊').click()
-  await button(`看懂「${track.grammar.point}」`).click()
+  await button('看重點').click()
   await rest(150)
   await shot('grammar')
   await button('把歌名拼回來').click()
   await rest(150)
   await shot('build')
-  for (const c of await page.evaluate(() => [...document.querySelectorAll('.sg-tiles .tile')].map((b) => b.dataset.key).join('\n')).then((all) => order(track, all.split('\n')))) await page.locator(`.sg-tiles [data-key="${c}"]:not([disabled])`).first().click()
+  for (const c of await page.evaluate(() => [...document.querySelectorAll('.tiles .tile')].map((b) => b.dataset.key).join('\n')).then((all) => order(track, all.split('\n')))) await page.locator(`.tiles [data-key="${c}"]:not([disabled])`).first().click()
   await rest(300)
   await shot('built')
   await button('完成').click()
@@ -251,19 +253,19 @@ async function song(name, track, options) {
     const q = JSON.parse(await page.locator('[data-q]').getAttribute('data-q'))
     if (!kinds.has(q.t)) kinds.add(q.t), await rest(150), await shot(`quiz-${q.t}`)
     const wrong = i === 1 && q.t !== 'spell'
-    if (q.t === 'spell') for (const c of q.answer) await page.locator(`.sg-tiles [data-key="${c}"]:not([disabled])`).first().click()
+    if (q.t === 'spell') for (const c of q.answer) await page.locator(`.tiles [data-key="${c}"]:not([disabled])`).first().click()
     else if (wrong) await page.locator(`.option:not([data-key="${q.word}"])`).first().click()
     else await page.locator(`.option[data-key="${q.word}"]`).click()
-    await page.locator('.sg-verdict').waitFor()
-    check((await page.locator('.sg-verdict.right').count()) === (wrong ? 0 : 1), `${name}: ${JSON.stringify(q)} judged ${wrong ? 'right' : 'wrong'}`)
-    if (wrong) await shot('quiz-mistake')
+    await page.locator('.verdict').waitFor()
+    check((await page.locator('.verdict-ok').count()) === (wrong ? 0 : 1), `${name}: ${JSON.stringify(q)} judged ${wrong ? 'right' : 'wrong'}`)
+    if (wrong) await rest(400), await shot('quiz-mistake')
     await button('繼續').click({ timeout: 900 }).catch(() => {})
     await page.waitForFunction((at) => document.querySelector('.sg-score') || document.querySelector('.sg-count')?.innerText !== at, at)
   }
-  await rest(300)
+  await rest(1500)
   await shot('quiz-end')
   check((await saved()).quiz >= 90, `${name}: quiz saved`)
-  await back()
+  await button('完成').click()
 
   // Line by line, with the learner's own lyrics.
   await step('lyrics')
@@ -353,7 +355,7 @@ async function allSongs() {
     await page.waitForTimeout(150)
     await shot(`${t.id}-title`)
     for (let i = 1; i < t.parts.length; i++) await page.getByRole('button', { name: '下一塊' }).click()
-    await page.getByRole('button', { name: /^看懂/ }).click()
+    await page.getByRole('button', { name: '看重點' }).click()
     await page.waitForTimeout(150)
     await shot(`${t.id}-grammar`)
     await page.getByRole('button', { name: '把歌名拼回來' }).click()
@@ -378,6 +380,7 @@ const jobs = {
     const s = await page.evaluate(() => JSON.parse(localStorage.learnjpn))
     check(s.done['h-a'] === 3, `stages saved: ${JSON.stringify(s.done)}`)
     check('あいうえお'.split('').every((c) => ['read', 'listen', 'write'].every((k) => s.cards[`${c}:${k}`])), 'cards saved for the whole row')
+    check((await page.locator('.count b').textContent()) === '3', 'three lanterns lit')
     check(await page.locator('[data-unit=h-k]').isEnabled(), 'next row opened')
     check(await page.locator('[data-unit=h-s]').isDisabled(), 'later row stays closed')
     await shot('after')
@@ -425,15 +428,15 @@ const jobs = {
   /** Every step of one song, with a stand-in for YouTube's player. */
   async songs() {
     const [small, normal, large] = [{ width: 375, height: 553 }, { width: 390, height: 664 }, { width: 440, height: 956 }]
-    await Promise.all(
-      [
-        ['songs', 'gurenge', { viewport: normal }],
-        ['songs-dark', 'idol', { viewport: normal, colorScheme: 'dark' }],
-        ['songs-small', 'bluebird', { viewport: small }],
-        ['songs-small-dark', 'himawari', { viewport: small, colorScheme: 'dark' }],
-        ['songs-large', 'unravel', { viewport: large }],
-      ].map(([name, id, o]) => song(name, tracks.find((t) => t.id === id), o)),
-    )
+    const runs = [
+      ['songs', 'gurenge', { viewport: normal }],
+      ['songs-dark', 'idol', { viewport: normal, colorScheme: 'dark' }],
+      ['songs-small', 'bluebird', { viewport: small }],
+      ['songs-small-dark', 'himawari', { viewport: small, colorScheme: 'dark' }],
+      ['songs-large', 'unravel', { viewport: large }],
+    ].map(([name, id, o]) => () => song(name, tracks.find((t) => t.id === id), o))
+    // Two at a time: these screens are timed, and other jobs run beside them.
+    while (runs.length) await Promise.all(runs.splice(0, 2).map((run) => run()))
     await noVideo()
     if (process.env.ALL) await allSongs()
   },
