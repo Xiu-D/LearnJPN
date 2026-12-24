@@ -107,7 +107,9 @@ export const enlarge = (s: string) => s.replace(/[ゃゅょャュョ]/g, (c) => 
 export const sizeTwin = (w: Word) => [...WORDS.values()].find((x) => x !== w && enlarge(x.kana) === enlarge(w.kana))
 
 /** Name of a word's sound clip. Plain letters, because tools that sign iPhone apps on Windows can trip over others. */
-export const clipId = (word: string) => kanaIn(word).map((c) => KANA.get(c)?.id ?? 'long').join('-')
+export const clipId = (word: string) => kanaIn(word).map((c) => KANA.get(c)?.id ?? EXTRA_ID[c] ?? 'long').join('-')
+/** Small letters that no row teaches yet, but that words in songs use. */
+const EXTRA_ID: Record<string, string> = { っ: 'q', ッ: 'q', ぁ: 'xa', ァ: 'xa', ぃ: 'xi', ィ: 'xi', ぅ: 'xu', ゥ: 'xu', ぇ: 'xe', ェ: 'xe', ぉ: 'xo', ォ: 'xo' }
 
 const SAME_SOUND: Record<string, string> = { wo: 'o', di: 'ji', du: 'zu' }
 /** を sounds exactly like お, ぢ like じ and づ like ず, so they never compete in a listening question. */

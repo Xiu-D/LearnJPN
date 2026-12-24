@@ -127,7 +127,8 @@ def build_kana(pool):
 def clip_id(word):
     """Same as clipId in src/data/course.ts."""
     ids = {k[s]: i for i, k in load("kana.json")["kana"].items() for s in ("h", "k")}
-    return "-".join(ids.get(c, "long") for c in re.findall(".[ゃゅょャュョ]?", word))
+    small = dict(zip("っッぁァぃィぅゥぇェぉォ", ("q", "q", "xa", "xa", "xi", "xi", "xu", "xu", "xe", "xe", "xo", "xo")))
+    return "-".join(ids.get(c) or small.get(c, "long") for c in re.findall(".[ゃゅょャュョ]?", word))
 
 
 def build_words(pool):

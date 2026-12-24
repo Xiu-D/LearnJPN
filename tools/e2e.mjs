@@ -10,11 +10,14 @@ const read = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url),
 const strokes = read('src/data/strokes.gen.json')
 const kana = read('content/kana.json')
 const idOf = Object.fromEntries(Object.entries(kana.kana).flatMap(([id, k]) => [[k.h, id], [k.k, id]]))
-const clipId = (w) => w.match(/.[ゃゅょャュョ]?/gu).map((c) => idOf[c] ?? 'long').join('-')
+const EXTRA = Object.fromEntries(['っッ', 'ぁァ', 'ぃィ', 'ぅゥ', 'ぇェ', 'ぉォ'].flatMap((p, i) => [...p].map((c) => [c, ['q', 'xa', 'xi', 'xu', 'xe', 'xo'][i]])))
+const clipId = (w) => w.match(/.[ゃゅょャュョ]?/gu).map((c) => idOf[c] ?? EXTRA[c] ?? 'long').join('-')
 const words = Object.values(read('content/words.json')).flatMap((s) => Object.values(s).flat())
 
-const server = await preview({ preview: { port: 4199, strictPort: true }, logLevel: 'error' })
-const url = 'http://localhost:4199/'
+// PORT lets several copies of the project be tested at once.
+const port = Number(process.env.PORT ?? 4199)
+const server = await preview({ preview: { port, strictPort: true }, logLevel: 'error' })
+const url = `http://localhost:${port}/`
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
 const problems = []
 const check = (ok, what) => ok || problems.push(what)
