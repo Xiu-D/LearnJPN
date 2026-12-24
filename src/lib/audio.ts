@@ -2,8 +2,11 @@ import { KANA, WORDS, clipId, toKatakana } from '../data/course'
 import { touch } from './haptics'
 import { getState } from './store'
 
-type SessionType = 'playback' | 'play-and-record'
-/** iOS mutes Web Audio with the ring switch, and routes it to the earpiece after recording, unless told otherwise. */
+type SessionType = 'playback' | 'play-and-record' | 'ambient'
+/**
+ * iOS mutes Web Audio with the ring switch, and routes it to the earpiece after recording, unless told otherwise.
+ * `ambient` adds our sounds to what plays elsewhere; the other two stop it.
+ */
 export function audioSession(type: SessionType) {
   const nav = navigator as Navigator & { audioSession?: { type: string } }
   if (nav.audioSession) nav.audioSession.type = type

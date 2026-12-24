@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { audioSession } from './audio'
 
 /**
  * Plays a song's official video in YouTube's own player: in an iframe on the web, and in the iPhone app in a web view
@@ -94,6 +95,8 @@ export function openVideo(box: HTMLElement, id: string, on: Listener): Video {
   const become = (p: Phase) => {
     if (p === phase) return
     phase = p
+    // In the app the video plays in a web view of its own, and a tap that sounds here must not stop it there.
+    if (inApp) audioSession(p === 'playing' ? 'ambient' : 'playback')
     on.phase(p)
   }
   const fail = (code: number) => {
@@ -134,6 +137,7 @@ export function openVideo(box: HTMLElement, id: string, on: Listener): Video {
     clearTimeout(slow)
     document.removeEventListener('visibilitychange', hidden)
     player.close()
+    if (inApp) audioSession('playback')
   }
   return {
     play: () => run({ what: 'play' }),
