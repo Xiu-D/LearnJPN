@@ -121,6 +121,8 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
 function Options({ list, jp, answer, picked, onPick, blind }: { list: string[]; jp: boolean; answer: number; picked: number | null; onPick: (i: number) => void; blind?: number }) {
   const letters = Math.max(...list.map((o) => (jp ? plain(o) : o).length))
   const long = letters > (jp ? 8 : 7)
+  // {来|こ}られる and {来|き}られる are told apart by their readings alone.
+  const twins = jp && new Set(list.map(plain)).size < list.length
   const hidden = blind !== undefined && picked === null
   return (
     <div className={`options ex-options ${hidden ? 'ex-three' : long || blind !== undefined ? 'ex-one' : ''}`} style={{ '--letters': letters } as React.CSSProperties}>
@@ -128,7 +130,7 @@ function Options({ list, jp, answer, picked, onPick, blind }: { list: string[]; 
         <button key={o} data-key={i} className={`option ${picked !== null && i === answer ? 'right' : picked === i ? 'wrong' : ''} ${blind === i ? 'ex-now' : ''}`} disabled={picked !== null} onClick={() => onPick(i)}>
           <span>
             {blind !== undefined && <b>{i + 1}</b>}
-            {!hidden && (jp ? <Jp text={o} /> : o)}
+            {!hidden && (jp ? <Jp text={o} ruby={twins || undefined} /> : o)}
           </span>
           {picked === i && i === answer && <Burst />}
         </button>

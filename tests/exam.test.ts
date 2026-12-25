@@ -49,7 +49,7 @@ describe('questions', () => {
     for (const level of LEVELS)
       for (const e of all(level)) {
         if (e.t !== 'pick') continue
-        expect(new Set(e.options.map(plain)).size, `${e.q} ${e.options}`).toBe(e.options.length)
+        expect(new Set(e.options.map((o) => plain(o) + reading(o))).size, `${e.q} ${e.options}`).toBe(e.options.length)
         expect(e.options.length).toBeGreaterThan(1)
         expect(e.options[e.answer]).toBeDefined()
         if (e.ask === 'yomi') expect(e.options.every((o) => !/[\u4e00-\u9fff]/.test(o)), e.q).toBe(true)
