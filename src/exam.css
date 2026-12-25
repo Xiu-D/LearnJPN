@@ -30,6 +30,9 @@
   text-decoration: underline 3px var(--mark, var(--field));
   text-underline-offset: 0.28em;
 }
+.jp .whole {
+  white-space: nowrap;
+}
 .ex-gap {
   display: inline-block;
   width: 3em;
@@ -161,6 +164,10 @@
   align-items: center;
   gap: 12px;
 }
+.ex-line p,
+.ex-text p {
+  text-wrap: pretty;
+}
 .ex-line p {
   flex: 1;
   font-size: 1.15rem;
@@ -178,8 +185,14 @@
   font-size: 1.2rem;
   line-height: 1.35;
 }
+.study .ex-options:not(.ex-one) .right::after {
+  top: 7px;
+  right: 10px;
+  width: 7px;
+  height: 13px;
+}
 .study .option .jp {
-  font-size: 1.35rem;
+  font-size: min(1.35rem, (min(100vw, 540px) / 2 - 48px) / var(--letters, 1));
   line-height: 1.35;
 }
 .study .option .jp:has(rt) {
@@ -262,6 +275,10 @@
 }
 .ex-slot {
   color: var(--soft);
+}
+
+.study .stage:has(.ex-slots) {
+  padding-bottom: 54px;
 }
 
 /* Much to read: a page of its own */
@@ -401,6 +418,9 @@
 .study.finish {
   overflow-y: auto;
 }
+.study.finish h1 {
+  text-wrap: balance;
+}
 .study .ex-missed {
   display: grid;
   max-height: 32vh;
@@ -418,8 +438,13 @@
 .ex-missed .jp {
   font-size: 1.2rem;
 }
-.ex-missed small {
+.ex-missed button > span {
   flex: 1;
+  padding-block: 5px;
+}
+.ex-missed small {
+  display: inline-block;
+  margin-inline-start: 0.8em;
   color: var(--soft);
   font-size: 0.95rem;
 }
@@ -592,20 +617,23 @@
   align-items: center;
 }
 .ex-skills dd {
-  display: grid;
-  grid-template-columns: 1fr 7.4em;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;
   margin: 0;
 }
+.ex-skills progress {
+  flex: 1 1 100px;
+}
 .ex-skills dd span {
+  flex: 0 0 7.4em;
   color: var(--soft);
   font-size: 0.95rem;
   text-align: end;
 }
 .ex-skills progress,
 .ex-skills progress::-webkit-progress-bar {
-  width: 100%;
   background: var(--tint);
 }
 .ex-skills progress::-webkit-progress-value {

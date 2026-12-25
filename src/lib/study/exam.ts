@@ -304,7 +304,8 @@ export function askKanji(ask: 'yomi' | 'hyoki', k: ExamKanji, data: LevelData, r
   // The form used in Taiwan is the mistake a reader of Chinese makes.
   const swap = (ch: string) => plain(jp).replaceAll(k.ch, ch)
   const c = choose(plain(jp), [...(k.trad && k.trad !== k.ch ? [swap(k.trad)] : []), ...others.filter((o) => !jp.includes(o.kanji.ch)).map((o) => swap(o.kanji.ch))], rng)
-  return c ? [{ ...base, ...c, zh, why: k.trad && k.trad !== k.ch ? `日本寫「${k.ch}」，不寫「${k.trad}」。` : undefined }] : []
+  // 電車 means 電車: shown before, the meaning would give the answer away.
+  return c ? [{ ...base, ...c, ...(zh.includes(k.ch) ? { after: zh } : { zh }), why: k.trad && k.trad !== k.ch ? `日本寫「${k.ch}」，不寫「${k.trad}」。` : undefined }] : []
 }
 
 const askForm = (p: GrammarPoint, i: number, rng: Rng): PickEx[] => {

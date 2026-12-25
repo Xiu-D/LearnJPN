@@ -60,7 +60,7 @@ function Play({ id, data, onNext, onClose }: { id: string; data: LevelData; onNe
     return (
       <Ending
         title={stamped ? `蓋到「${plan.title}」的章了` : failed ? '這次還沒蓋到章' : `${step.kind === 'grammar' ? '這項文法' : step.title.replace(/\d$/, '$& ')}完成`}
-        note={stamped ? `單元測驗答對 ${percent}%。` : failed ? `答對 ${percent}%，要 ${PASS}% 才蓋章。把下面這些看過，再來一次。` : r.percent < 100 ? `一次就答對 ${percent}%。` : undefined}
+        note={stamped ? `單元測驗答對 ${percent}%。` : failed ? `答對 ${percent}%，要 ${PASS}% 才蓋章。把下面這些看過，再來一次。` : r.percent < 100 ? `第一次作答，答對 ${percent}%。` : undefined}
         result={r}
         field={field}
         art={

@@ -119,10 +119,11 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
 
 /** Two columns while every option is short, else one below the other. `blind`: options that are read aloud show only their number, and which one is being read. */
 function Options({ list, jp, answer, picked, onPick, blind }: { list: string[]; jp: boolean; answer: number; picked: number | null; onPick: (i: number) => void; blind?: number }) {
-  const long = Math.max(...list.map((o) => (jp ? plain(o) : o).length)) > (jp ? 8 : 7)
+  const letters = Math.max(...list.map((o) => (jp ? plain(o) : o).length))
+  const long = letters > (jp ? 8 : 7)
   const hidden = blind !== undefined && picked === null
   return (
-    <div className={`options ex-options ${hidden ? 'ex-three' : long || blind !== undefined ? 'ex-one' : ''}`}>
+    <div className={`options ex-options ${hidden ? 'ex-three' : long || blind !== undefined ? 'ex-one' : ''}`} style={{ '--letters': letters } as React.CSSProperties}>
       {list.map((o, i) => (
         <button key={o} data-key={i} className={`option ${picked !== null && i === answer ? 'right' : picked === i ? 'wrong' : ''} ${blind === i ? 'ex-now' : ''}`} disabled={picked !== null} onClick={() => onPick(i)}>
           <span>
@@ -450,7 +451,7 @@ export function Listen({ ex, onAnswer }: Props<'listening'>) {
             )}
           </div>
         </Hang>
-        {shown && (
+        {shown && heard.length > (aloud ? item.options.length : 0) && (
           <div className="ex-lines">
             {!done && <p className="soft">這一題放不出聲音，先看文字作答。</p>}
             {item.lines.map((l, i) => (

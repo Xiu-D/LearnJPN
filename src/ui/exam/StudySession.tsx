@@ -230,10 +230,10 @@ export function Ending({ title, note, result, field, art, children, on, onClose 
     <main className="session finish dusk study" style={paint(field)}>
       <View gates={false} />
       <div className="stage">
-        {art ?? (
+        {art || (
           <div className="rite rite-free">
             <span className="rite-fox">
-              <Fox mood="happy" color="var(--field)" />
+              <Fox mood={result.percent < 50 ? 'still' : 'happy'} color="var(--field)" />
             </span>
           </div>
         )}
@@ -255,10 +255,12 @@ export function Ending({ title, note, result, field, art, children, on, onClose 
               {result.missed.map(([jp, zh]) => (
                 <li key={jp}>
                   <button onClick={() => void sayLine(jp)}>
-                    <Jp text={jp} ruby mark={false} />
-                    <small>
-                      <Zh text={zh} />
-                    </small>
+                    <span>
+                      <Jp text={jp} ruby mark={false} />
+                      <small>
+                        <Zh text={zh} />
+                      </small>
+                    </span>
                     <Icon name="sound" />
                   </button>
                 </li>

@@ -37,7 +37,7 @@ export function Jp({ text, ruby, mark = true, hide, spell }: { text: string; rub
   return (
     <span className="kana jp" lang="ja">
       {bits(all.slice(0, from))}
-      <mark>{bits(all.slice(from, to))}</mark>
+      <mark className={plain(text.slice(text.indexOf('['), text.indexOf(']'))).length < 10 ? 'whole' : undefined}>{bits(all.slice(from, to))}</mark>
       {bits(all.slice(to))}
     </span>
   )

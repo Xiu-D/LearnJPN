@@ -144,7 +144,7 @@ function standing(p: Pace) {
   const time = `一天大約 ${p.minutes} 分鐘`
   if (p.phase === 'free') return p.left ? `${time}，${Math.ceil(p.left / Math.max(1, p.share) / 30)} 個月左右學完。` : '課程學完了，現在寫模擬考。'
   if (p.phase === 'mock') return p.left ? '課程的時間用完了。先寫模擬考，再補最弱的一科。' : '課程學完了，現在寫模擬考。'
-  if (p.minutes > 120) return `要${time}，時間很緊。會的單元先考測驗跳過，或改報下一次。`
+  if (p.minutes > 120) return `每天要 ${p.minutes} 分鐘才學得完，太趕了。會的單元先考測驗跳過，或改考下一次。`
   if (p.ahead < 0) return `落後 ${-p.ahead} 步，${time}追得回來。`
   return p.ahead > 0 ? `比計畫多走了 ${p.ahead} 步，${time}。` : `跟得上計畫，${time}。`
 }
