@@ -61,6 +61,7 @@ describe('questions', () => {
     const w = (jp: string, zh: string): StudyWord => ({ jp, zh })
     expect(clash(w('{橋|はし}', '橋'), w('はし', '筷子'))).toBe(true)
     expect(clash(w('{父|ちち}', '爸爸（自己的）'), w('お{父|とう}さん', '爸爸（別人的）'))).toBe(true)
+    expect(clash(word('驚く', data.n4), word('びっくりする', data.n4))).toBe(true)
     expect(clash(w('{水|みず}', '水'), w('{本|ほん}', '書'))).toBe(false)
   })
   it('never offer a spelling with the same reading', () => {
