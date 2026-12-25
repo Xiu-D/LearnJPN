@@ -27,7 +27,8 @@ function* inLevel(d: LevelData): Generator<[string, Said[]]> {
       [...p.ex.map(([jp]) => jp), ...p.quiz.map((q) => q.q.replace('＿', unmark(q.options[q.answer]!))), ...p.order.map((o) => o.parts.join(''))].map((jp): Said => [jp, 'line']),
     ]
   for (const r of Object.values(d.reading).flat()) yield [`${r.id} reading`, r.text.map(([jp]): Said => [jp, 'line'])]
-  for (const l of Object.values(d.listening).flat()) yield [`${l.id} listening`, inListening(l)]
+  // In practice the right answer is said once more, also where the options were only read.
+  for (const l of Object.values(d.listening).flat()) yield [`${l.id} listening`, l.kind === 'say' || l.kind === 'reply' ? inListening(l) : [...inListening(l), [l.options[l.answer]!, 'exam']]]
 }
 const inMock = (m: Mock): [string, Said[]][] => m.sections.flatMap((s) => s.parts.flatMap((p) => (p.listen ?? []).map((l): [string, Said[]] => [`${l.id} listening`, inListening(l)])))
 const inScene = (s: Scene): [string, Said[]][] => [

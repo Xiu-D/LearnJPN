@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cue, sayLine } from '../../lib/audio'
 import type { StudyEx, StudyWord } from '../../lib/study/exam'
+import { answerVoice } from '../../lib/study/mock'
 import { plain, reading } from '../../lib/study/ruby'
 import { Icon } from '../bits'
 import { Hang, Panel } from '../exercises'
@@ -392,7 +393,8 @@ export function Listen({ ex, onAnswer }: Props<'listening'>) {
   const { item } = ex
   /** For these the options are heard, not read. */
   const aloud = item.kind === 'say' || item.kind === 'reply'
-  const heard = [...item.lines.map((l) => ({ jp: l.jp, voice: l.who === 'b' ? ('b' as const) : ('a' as const) })), ...[...(item.q ? [item.q] : []), ...(aloud ? item.options : [])].map((jp) => ({ jp, voice: 'a' as const }))]
+  const answers = answerVoice(item)
+  const heard = [...item.lines.map((l) => ({ jp: l.jp, voice: l.who === 'b' ? ('b' as const) : ('a' as const) })), ...(item.q ? [{ jp: item.q, voice: 'a' as const }] : []), ...(aloud ? item.options : []).map((jp) => ({ jp, voice: answers }))]
   const options = heard.length - item.options.length
   const [now, setNow] = useState<number | null>(null)
   const [mute, setMute] = useState(false)
@@ -426,7 +428,7 @@ export function Listen({ ex, onAnswer }: Props<'listening'>) {
     job.current++
     setNow(null)
     setPicked(i)
-    void sayLine(item.options[item.answer]!)
+    void sayLine(item.options[item.answer]!, aloud ? answers : 'a')
     onAnswer(i === item.answer)
   }
   const shown = done || mute

@@ -103,6 +103,8 @@ export interface Spoken {
   rest: number
 }
 const DIGITS = ['{1|いち}', '{2|に}', '{3|さん}', '{4|よん}']
+/** Who says the options of say and reply: whoever is spoken to answers. */
+export const answerVoice = (l: Listening): Voice => (l.kind === 'reply' && l.lines.length > 0 && l.lines.at(-1)!.who !== 'b' ? 'b' : 'a')
 /**
  * What is heard, in order. The narrator's first line already asks what a conversation is played for; the question
  * comes again after it. The options of say and reply are only spoken.
@@ -112,8 +114,7 @@ export function scriptOf(l: Listening): Spoken[] {
   const lines = l.lines.map((x): Spoken => ({ jp: x.jp, voice: x.who === 'b' ? 'b' : 'a', rest: 500 }))
   const q: Spoken[] = l.q ? [{ jp: l.q, voice: 'a', rest: 1200 }] : []
   if (!aloud) return [...lines, ...q]
-  // Whoever is spoken to answers.
-  const voice: Voice = l.kind === 'reply' && lines.at(-1)?.voice === 'a' ? 'b' : 'a'
+  const voice = answerVoice(l)
   return [
     ...lines,
     ...q,
