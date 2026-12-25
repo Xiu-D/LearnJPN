@@ -2,11 +2,11 @@
 
     python tools/build_lines.py             what is missing or has changed; removes what is no longer used
     python tools/build_lines.py --all       everything (about 2 hours). It may be stopped and started again: without --all it goes on
-    python tools/build_lines.py --only n5/grammar    just the files whose name contains this
+    python tools/build_lines.py --only "life cafe"    just what comes from there; tools/spoken.mjs says "n5-03 words", "life cafe talks" and so on
     python tools/build_lines.py --sample 300         a mixed few hundred, for a trial
     python tools/build_lines.py --readings           no clips; lists what the engine would read differently, and what was put right
 
-tools/study.py says what is spoken. Start the engine first (tools/voicevox.sh, see build_voice.py) and run
+The list of what is spoken comes from the app itself, through tools/study.py. Start the engine first (tools/voicevox.sh, see build_voice.py) and run
 tools/check_lines.py afterwards. OUT names another folder for the clips.
 
 Voice a is the one of the kana and words, VOICEVOX:WhiteCUL. Voice b, the other person, is VOICEVOX:雀松朱司: free and
@@ -176,6 +176,8 @@ def phrases_for(text, speaker):
         if kana:
             if part:
                 add(part)
+                if part[-1][0] in "、。！？" and out and not out[-1]["pause_mora"]:
+                    out[-1]["pause_mora"] = voice.pause(0.35)
             part, numbers = [], True
             out.extend(json.loads(ask("accent_phrases", text=kana, is_kana="true", speaker=speaker)))
             out[-1]["number"] = 1
