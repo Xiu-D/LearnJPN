@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { LEVELS, loadLevel, loadMock, loadNumbers, loadScenes, mocksOf } from '../src/lib/study/content'
-import { buildStep, levelSteps, type StudyEx } from '../src/lib/study/exam'
+import { buildStep, levelSteps, missOf, type StudyEx } from '../src/lib/study/exam'
 import { choicesOf, numberSteps, phraseSteps, replySteps, signSteps, swapped, wordSteps, type LifeStep } from '../src/lib/study/life'
 import { scriptOf } from '../src/lib/study/mock'
 import { sayId, type Voice } from '../src/lib/study/ruby'
@@ -29,6 +29,7 @@ const inExercise = (ex: StudyEx): Said[] => {
     case 'listening': return [...scriptOf(ex.item).map((s): Said => [s.jp, s.voice]), ...(ex.item.q ? [[ex.item.options[ex.item.answer]!] as Said] : [])]
   }
 }
+const said = (one?: Said): Said[] => (one ? [one] : [])
 const inStep = (s: LifeStep): Said[] => {
   const x = s as { word?: { jp: string }; sound?: { jp: string; voice: Voice }; after?: { jp: string } }
   return [...(x.word ? [[x.word.jp] as Said] : []), ...(x.sound ? [[x.sound.jp, x.sound.voice] as Said] : []), ...(x.after?.jp ? [[x.after.jp, x.sound?.voice] as Said] : [])]
@@ -38,7 +39,7 @@ describe('spoken lines', () => {
   const ids = new Set(clips.map((c) => c.id))
   const missing = (said: Said[]) => [...new Set(said.filter(([jp, voice]) => !ids.has(sayId(jp, voice))).map(([jp, voice = 'a']) => `${voice}: ${jp}`))]
   it('covers what the exam lessons say', () => {
-    for (const data of levels) expect(missing(levelSteps(data).flatMap((step) => buildStep(step, data).flatMap(inExercise)))).toEqual([])
+    for (const data of levels) expect(missing(levelSteps(data).flatMap((step) => buildStep(step, data).flatMap((ex) => [...inExercise(ex), ...said(missOf(ex)?.say)])))).toEqual([])
   }, 60_000)
   it('covers what the mock exams say', () => {
     const lines = mocks.flatMap((m) => m.sections.flatMap((s) => s.parts.flatMap((p) => p.listen ?? [])))

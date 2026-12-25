@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cue, sayLine, stopAll } from '../../lib/audio'
-import { askAgain, cardOf, type StudyEx } from '../../lib/study/exam'
+import { askAgain, cardOf, missOf, type Miss, type StudyEx } from '../../lib/study/exam'
 import { answeredStudy, setStudy, useStudy } from '../../lib/study/store'
-import type { Example } from '../../lib/study/types'
 import { Cheer, Icon } from '../bits'
 import { Fox, type Mood } from '../Fox'
 import { Party } from '../Session'
@@ -18,7 +17,7 @@ interface Asked {
 export interface Result {
   /** Questions right at the first try, in percent; 100 when there were none. */
   percent: number
-  missed: Example[]
+  missed: Miss[]
   /** Most right answers in a row. */
   best: number
 }
@@ -29,12 +28,6 @@ export interface Field {
 }
 export const FIELD: Field = { color: '#2c4a86', on: '#fff' }
 export const paint = (f: Field) => ({ '--field': f.color, '--on': f.on }) as React.CSSProperties
-
-const missOf = (ex: StudyEx): Example | null => {
-  if (ex.t === 'pick' || ex.t === 'order') return ex.miss
-  if (ex.t === 'reading') return [ex.text.qs[ex.at]!.q, `短文「${ex.text.title}」`]
-  return ex.t === 'listening' ? [ex.item.options[ex.item.answer]!, '聽力'] : null
-}
 
 /** What to say about an answer: the right one after a mistake, then the meaning and the reason. */
 function about(ex: StudyEx, ok: boolean): { right?: string; zh?: string; why?: string } {
@@ -69,7 +62,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
   const [steps, setSteps] = useState<Asked[]>(() => list.map((ex) => ({ ex, retry: false })))
   const [at, setAt] = useState(0)
   const [answer, setAnswer] = useState<boolean | null>(null)
-  const [missed, setMissed] = useState<Example[]>([])
+  const [missed, setMissed] = useState<Miss[]>([])
   const [leaving, setLeaving] = useState(false)
   const run = useRef({ now: 0, best: 0, asked: 0, right: 0 })
   const [cheer, setCheer] = useState<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
@@ -92,7 +85,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
   }
   const nextRef = useRef(next)
   nextRef.current = next
-  const note = (m: Example | null) => m && setMissed((all) => (all.some((x) => x[0] === m[0]) ? all : [...all, m]))
+  const note = (m: Miss | null) => m && setMissed((all) => (all.some((x) => x.jp === m.jp) ? all : [...all, m]))
   const react = (ok: boolean, counts = true) => {
     const r = run.current
     if (!ok) r.now = 0
@@ -158,7 +151,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
               onPair={(i, ok) => {
                 const p = ex.pairs[i]!
                 answeredStudy(p.card, ok)
-                if (!ok) note([p.jp, p.zh])
+                if (!ok) note({ jp: p.jp, zh: p.zh, say: [p.jp] })
               }}
             />
           )}
@@ -252,16 +245,16 @@ export function Ending({ title, note, result, field, art, children, on, onClose 
           <>
             <p>這些再多看一眼：</p>
             <ul className="ex-missed">
-              {result.missed.map(([jp, zh]) => (
+              {result.missed.map(({ jp, zh, say }) => (
                 <li key={jp}>
-                  <button onClick={() => void sayLine(jp)}>
+                  <button disabled={!say} onClick={() => say && void sayLine(...say)}>
                     <span>
                       <Jp text={jp} ruby mark={false} />
                       <small>
                         <Zh text={zh} />
                       </small>
                     </span>
-                    <Icon name="sound" />
+                    {say && <Icon name="sound" />}
                   </button>
                 </li>
               ))}

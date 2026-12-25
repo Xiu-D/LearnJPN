@@ -1,7 +1,8 @@
 import { shuffle, type Rng } from '../lesson'
 import { INTERVALS, dayNumber, dueCards, type Cards } from '../srs'
 import { PLAN, grammarItem, kanjiItem, wordItem, type LevelData } from './content'
-import { marked, plain, reading, unmark } from './ruby'
+import { answerVoice } from './mock'
+import { marked, plain, reading, unmark, type Voice } from './ruby'
 import { STUDY_SKILLS, studyCard, type Study } from './state'
 import type { Example, ExamKanji, ExamWord, GrammarPoint, Jp, Listening, Reading, Zh } from './types'
 
@@ -491,6 +492,20 @@ export function buildStudyReview(cards: Cards, today: number, data: LevelData[],
 
 export const cardOf = (ex: StudyEx) => (ex.t === 'pick' || ex.t === 'order' ? ex.card : null)
 /** The same question after a mistake, its options in a new order. */
+/** For the list of what to look at again. */
+export interface Miss {
+  jp: Jp
+  zh: Zh
+  /** Said for it, where there is something to say: an example for a grammar point. */
+  say?: [jp: Jp, voice?: Voice]
+}
+export function missOf(ex: StudyEx): Miss | null {
+  if (ex.t === 'pick') return { jp: ex.miss[0], zh: ex.miss[1], say: [ex.ask === 'form' ? ex.sound : ex.miss[0]] }
+  if (ex.t === 'order') return { jp: ex.miss[0], zh: ex.miss[1], say: [ex.parts.join('')] }
+  if (ex.t === 'reading') return { jp: ex.text.qs[ex.at]!.q, zh: `短文「${ex.text.title}」` }
+  return ex.t === 'listening' ? { jp: ex.item.options[ex.item.answer]!, zh: '聽力', say: [ex.item.options[ex.item.answer]!, answerVoice(ex.item)] } : null
+}
+
 export function askAgain(ex: StudyEx, rng: Rng = Math.random): StudyEx {
   if (ex.t === 'order') return { ...ex, tiles: mixed(ex.parts.length, rng) }
   if (ex.t !== 'pick') return ex
