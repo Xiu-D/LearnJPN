@@ -448,7 +448,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           筆順：<a href="https://kanjivg.tagaini.net">KanjiVG</a>，Ulrich Apel，CC BY-SA 3.0，轉成取樣點使用。
         </p>
         <p>
-          內建發音：<a href="https://voicevox.hiroshiba.jp">VOICEVOX:WhiteCUL</a>
+          內建發音：<a href="https://voicevox.hiroshiba.jp">VOICEVOX:WhiteCUL、VOICEVOX:雀松朱司</a>
         </p>
         <p>字型：jf 粉圓系列 Huninn、Klee One，SIL Open Font License 1.1。</p>
       </section>

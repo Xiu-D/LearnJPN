@@ -50,7 +50,7 @@ node tools/check_videos.mjs   # 問 YouTube：每首歌的影片還在嗎、能�
 ## 素材授權
 
 - 筆順：KanjiVG © Ulrich Apel，CC BY-SA 3.0。`src/data/strokes.gen.json` 由它改作，採相同授權。
-- 發音：VOICEVOX:WhiteCUL。`public/audio/kana` 和 `public/audio/words` 由 [VOICEVOX](https://voicevox.hiroshiba.jp) 合成，拿去別處用時也要標示這個名稱，並遵守 [WhiteCUL 的規約](https://www.whitecul.com/guideline)。
+- 發音：VOICEVOX:WhiteCUL、VOICEVOX:雀松朱司（對話中的另一個人）。`public/audio/kana`、`public/audio/words` 和 `public/audio/say` 由 [VOICEVOX](https://voicevox.hiroshiba.jp) 合成，拿去別處用時也要標示這個名稱，並遵守 [WhiteCUL 的規約](https://www.whitecul.com/guideline)和 [雀松朱司 的規約](https://www.virvoxproject.com/voicevoxの利用規約)。
 - 音效：`tools/build_sfx.py` 自製。
 - 字型：Huninn、Klee One，SIL Open Font License 1.1。
 - 歌曲：錄音、影片和歌詞的權利屬於各自的權利人，這裡都沒有收錄。歌曲頁的圖案是自己畫的，不是原本的封面。

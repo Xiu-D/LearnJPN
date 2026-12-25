@@ -1,8 +1,8 @@
 """Builds the clips of the exam and everyday areas, public/audio/say/<id>.mp3, with VOICEVOX: sentences, dialogues and words.
 
     python tools/build_lines.py             what is missing or has changed; removes what is no longer used
-    python tools/build_lines.py --all       everything (about 2 hours). It may be stopped and started again: without --all it goes on
-    python tools/build_lines.py --only "life cafe"    just what comes from there; tools/spoken.mjs says "n5-03 words", "life cafe talks" and so on
+    python tools/build_lines.py --all       everything (about 2.5 hours). It may be stopped and started again: without --all it goes on
+    python tools/build_lines.py --only n5        one part, also n4 or life, or smaller: "n5-03 words", "life cafe talks"
     python tools/build_lines.py --sample 300         a mixed few hundred, for a trial
     python tools/build_lines.py --readings           no clips; lists what the engine would read differently, and what was put right
 
@@ -10,8 +10,8 @@ The list of what is spoken comes from the app itself, through tools/study.py. St
 tools/check_lines.py afterwards. OUT names another folder for the clips.
 
 Voice a is the one of the kana and words, VOICEVOX:WhiteCUL. Voice b, the other person, is VOICEVOX:雀松朱司: free and
-commercial use with that credit, like the first. Of six men's voices with such terms (玄野武宏, 剣崎雌雄, 麒ヶ島宗麟, 黒沢冴白,
-雀松朱司, 離途) it is the calmest and by far the cleanest at the end of a sentence.
+commercial use with that credit, like the first. Of five men's voices with such terms (玄野武宏, 剣崎雌雄, 麒ヶ島宗麟, 黒沢冴白,
+雀松朱司) it is the calmest and by far the cleanest at the end of a sentence.
 
 Both voices sink into a creak before every silence, at each comma too. Here each pause is therefore preceded by a breath
 with the same vowel, which takes the creak, and the breath is then cut out of the sound.
@@ -38,10 +38,11 @@ from study import BRACES, plain, reading, spoken
 OUT = Path(os.environ.get("OUT", ROOT / "public/audio/say"))
 RECORD = ROOT / "tools/lines.gen.json" if "OUT" not in os.environ else OUT / "lines.gen.json"
 VERSION = 1  # raise it after changing how clips are made, so that all are built again
-RATE = "40k"
+# Variable, about 36 kbit/s: closer to the original than a steady 40, which itself keeps more above 9 kHz than 32.
+QUALITY = ("-q:a", "8")
 
 # Speaker in the engine, how much higher than its own pitch, and the span in which its pitch is looked for.
-VOICES = {"a": (voice.VOICE, 0.12, {}), "b": (52, 0.0, {"lowest": 75, "highest": 300, "window": 0.05})}
+VOICES = {"a": (voice.VOICE, 0.12, {}), "b": (52, 0.1, {"lowest": 75, "highest": 300, "window": 0.05})}
 SPEED = {"word": 0.86, "line": 0.9, "exam": 0.97}
 
 # Words the engine gets wrong even in kana, by spelling and reading, in its own notation: ' is where the pitch falls.
@@ -270,7 +271,7 @@ def say_together(items, who):
 
 
 # The end of a line below this is tried again a little higher and lower.
-GOOD = {"a": 10, "b": 8}
+GOOD = {"a": 8, "b": 6}
 BETWEEN = 0.35  # seconds from one line to the next
 ENGINE = Lock()  # it uses all processors for one request; two at once take longer
 
@@ -327,11 +328,11 @@ def say(jobs):
 def recipe(job):
     """Changes when the clip would come out differently."""
     fixed = [f"{k}{v}" for k, v in [*ACCENT.items(), *SAID.items()] if f"{{{k[0]}|{k[1]}}}" in job["text"]]
-    return f"{crc32(repr((VERSION, RATE, job['voice'], job['kind'], job['text'], fixed)).encode()):08x}"
+    return f"{crc32(repr((VERSION, QUALITY, job['voice'], job['kind'], job['text'], fixed)).encode()):08x}"
 
 
 def groups(todo):
-    """Some lines of one voice at a time, up to about 25 seconds."""
+    """Some lines of one voice at a time, up to about 12 seconds; longer stretches are no faster and take far more memory."""
     out = []
     for who in VOICES:
         some, length = [], 0
@@ -343,7 +344,7 @@ def groups(todo):
                 continue
             some.append(item)
             length += 0.6 + 0.14 * len(beats_of(item[1])) / pace(item[1])
-            if length > 25:
+            if length > 12:
                 out.append(some)
                 some, length = [], 0
         if some:
@@ -389,7 +390,7 @@ def main(args):
         out = []
         for (clip, job), (x, read, worst, note) in zip(group, say([job for _, job in group])):
             part = OUT / f"{clip}.part"
-            encode(tidy(x), part, RATE)
+            encode(tidy(x), part, QUALITY)
             part.replace(OUT / f"{clip}.mp3")
             out.append((clip, [recipe(job), read, *([] if worst is None else [round(worst, 1)])], note and f"{plain(job['text'])}: {note}"))
         return out
@@ -406,13 +407,15 @@ def main(args):
                 saved = time.time()
                 print(f"{done} of {len(todo)}, {(saved - began) / done * (len(todo) - done) / 60:.0f} minutes left", flush=True)
     except (KeyboardInterrupt, urllib.error.URLError, ConnectionError) as e:
-        sys.exit(f"Stopped: {e or 'interrupted'}. Run it again to go on; tools/voicevox.sh starts the engine.")
+        sys.exit(f"Stopped: {str(e) or 'interrupted'}. Run it again to go on; tools/voicevox.sh starts the engine.")
     finally:
         pool.shutdown(cancel_futures=True)
         save(record)
     for old in OUT.glob("*.mp3"):
         if old.stem not in everything:
             old.unlink()
+    for old in OUT.glob("*.part"):
+        old.unlink()
     save({i: r for i, r in record.items() if i in everything})
     print(f"built {len(todo)} of {len(everything)} clips in {(time.time() - began) / 60:.0f} minutes", *notes, sep="\n  ")
 

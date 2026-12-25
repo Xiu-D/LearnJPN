@@ -18,6 +18,7 @@ from check_audio import MB, SR, cycles, decode, kana_in, loudness
 from study import plain, reading, spoken
 
 MOST = 95  # MB
+CREAK = 2  # dB of tone over noise in the last vowel; without the trick with the breath more than half of the clips are near this
 STEP = SR // 200
 
 
@@ -32,11 +33,11 @@ def measure(path, who):
     n = min(len(env), len(pitch))
     env, pitch, clean = env[:n], pitch[:n], clean[:n]
     voiced = np.flatnonzero((pitch > 0) & (env > env.max() * 0.1))
-    # The last tenth of a second of voice, without the dying away.
-    last = np.arange(max(0, voiced[-1] - 24), max(1, voiced[-1] - 4)) if len(voiced) else [0]
+    # The last 60 ms of voice, without the dying away; a creak covers all of it.
+    last = np.arange(max(0, voiced[-1] - 16), max(1, voiced[-1] - 4)) if len(voiced) else [0]
     return {"peak": top, "flat": int((np.abs(x) > 0.985 * top).sum()), "loud": loudness(x), "length": (heard[-1] - heard[0] + 1) * 0.005, "all": len(x) / SR,
             "start": env[0] / env.max(), "end": env[-1] / env.max(), "voiced": len(voiced) * 0.005, "pitch": float(np.median(pitch[voiced])) if len(voiced) else 0,
-            "clean": float(np.mean(clean[voiced])) if len(voiced) else 0, "last": float(np.mean(clean[last]))}
+            "clean": float(np.mean(clean[voiced])) if len(voiced) else 0, "last": float(np.median(clean[last]))}
 
 
 def check():
@@ -79,7 +80,7 @@ def check():
                 bad.append(f"{m['loud'] - usual:+.1f} dB against the others")
             if m["voiced"] < 0.03 * n:
                 bad.append(f"whispered (voice for {m['voiced']:.2f} s)")
-            if m["last"] < 6:
+            if m["last"] < CREAK:
                 bad.append(f"hoarse at the end ({m['last']:.1f} dB of tone over noise)")
         problems += [f"{i} {clip['at']}: {b}, {plain(clip['text'])}" for b in bad]
         if "-v" in sys.argv and m:

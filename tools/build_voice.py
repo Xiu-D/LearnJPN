@@ -291,10 +291,10 @@ def tidy(x, before=0.035, after=0.09):
     return x * min(1, PEAK / np.abs(x).max())
 
 
-def encode(x, path, rate="64k"):
+def encode(x, path, quality=("-b:a", "64k")):
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", rate, "-map_metadata", "-1", "-f", "mp3", str(path)],
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", *quality, "-map_metadata", "-1", "-f", "mp3", str(path)],
         input=(np.clip(x, -1, 1) * 32767).astype("<i2").tobytes(), check=True)
 
 
