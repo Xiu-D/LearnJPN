@@ -419,7 +419,7 @@ const jobs = {
     const days = Object.fromEntries([12, 40, 0, 63, 28, 51, 17].map((n, i) => [today - 6 + i, n]))
     const { ctx, page, shot } = await open('review', {}, { cards, days, done: { 'h-a': 3, 'h-k': 3, 'h-s': 3, 'h-t': 2, 'h-n': 1 } })
     await shot('learn')
-    await page.getByRole('button', { name: '五十音' }).click()
+    await page.getByRole('button', { name: '五十音表' }).click()
     await shot('chart')
     await page.locator('.grid50 button').nth(5).click()
     await page.waitForTimeout(3000)
