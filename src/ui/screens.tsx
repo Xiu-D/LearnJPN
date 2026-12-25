@@ -269,7 +269,7 @@ export function Review({ start, onLife }: { start: Start; onLife: (list: LifeSte
   const go = (extra: boolean) => start({ title: extra ? '加強練習' : '今天的複習', list: buildReview(s.cards, today, Math.random, extra) })
   const piles = [
     { id: 'learn', name: '假名', n: dueCards(s.cards, today).length, go: () => go(false) },
-    { id: 'life', name: '生活', n: count('life|'), go: async () => onLife(buildLifeReview(s.study.cards, today, await loadScenes('all'))) },
+    { id: 'life', name: '生活', n: count('life|'), go: async () => onLife(buildLifeReview(s.study.cards, today, await loadScenes('all'), Math.random, REVIEW_SIZE)) },
   ] as const
   const first = piles.find((p) => p.n > 0)
   return (
