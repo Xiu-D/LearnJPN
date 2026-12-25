@@ -97,7 +97,7 @@ export function checkStudy(root = '.', only = '') {
             }
           }
         }
-      else if (name === 'grammar.json')
+      else if (name.startsWith('grammar'))
         for (const p of d.points ?? []) {
           const at = `${f} ${p.id}`
           id(at, p.id), units.has(p.unit) || say(at, `no unit ${p.unit}`), zh(at, p.zh, 40), zh(at, p.explain, 180)
@@ -110,7 +110,7 @@ export function checkStudy(root = '.', only = '') {
           if (!(p.order?.length >= 2)) say(at, 'two sentences to order')
           p.order?.forEach((o) => (o.parts?.length >= 4 && o.parts.length <= 7 ? 0 : say(at, 'four to seven pieces'), o.parts?.forEach((x) => jp(at, x)), new Set(o.parts).size === o.parts?.length || say(at, 'the same piece twice'), zh(at, o.zh)))
         }
-      else if (name === 'practice.json') {
+      else if (name.startsWith('practice')) {
         for (const r of [...(d.reading ?? []), ...(d.listening ?? [])]) if (!units.has(r.unit)) say(`${f} ${r.id}`, `no unit ${r.unit}`)
         d.reading?.forEach((r) => reading(`${f} ${r.id}`, r)), d.listening?.forEach((l) => listening(`${f} ${l.id}`, l))
       } else if (name.startsWith('mock')) {
