@@ -48,10 +48,14 @@ VERSION = 2  # raise it after changing how clips are made, so that all are built
 # Where the pitch falls, when the engine's dictionary is wrong: after this mora, 0 for not at all.
 ACCENT = {"ゆみ": 2, "びよういん": 2}
 
-# Words in which the voice breaks or creaks at RAISE and does not at this.
-RAISES = {"いいえ": 0.21, "かお": 0.18, "そら": 0.18, "のろい": 0.18, "やっと": 0.18, "あさ": 0.15, "あざやか": 0.15, "いき": 0.15, "ぎゃく": 0.15,
-          "ひゃくえん": 0.15, "びょういん": 0.15, "びよういん": 0.15, "ぜんぜんぜんせ": 0.15, "カレー": 0.15, "スキー": 0.15, "ミニカー": 0.15, "ライオン": 0.15,
-          "しお": 0.09, "ちょうちょう": 0.06, "ミステリアス": 0.06}
+# Words in which the voice breaks, creaks or swallows its first sound at RAISE and does not at this. Found by trying eight pitches
+# for each word that a speech recogniser (vosk, Japanese) took for another one.
+RAISES = {"かぎ": 0.24, "メロン": 0.24, "いいえ": 0.21, "びよういん": 0.21, "べんとう": 0.21, "えび": 0.21, "つき": 0.21, "かお": 0.18, "そら": 0.18, "のろい": 0.18,
+          "やっと": 0.18, "みかん": 0.18, "インタビュー": 0.18, "ハート": 0.18, "あさ": 0.15, "あざやか": 0.15, "いき": 0.15, "ぎゃく": 0.15, "ひゃくえん": 0.15, "びょういん": 0.15,
+          "ぜんぜんぜんせ": 0.15, "カレー": 0.15, "スキー": 0.15, "ミニカー": 0.15, "ライオン": 0.15, "えんぴつ": 0.15, "おでん": 0.15, "かぜ": 0.15, "なぎさ": 0.15, "ばら": 0.15,
+          "びゅうびゅう": 0.15, "ぴかぴか": 0.15, "しお": 0.09, "うえ": 0.09, "うみのいろ": 0.09, "こい": 0.09, "なにも": 0.09, "ぼく": 0.09, "むげん": 0.09, "スプーン": 0.09,
+          "デビュー": 0.09, "ベル": 0.09, "うた": 0.09, "おしえて": 0.09, "かいわ": 0.09, "へいき": 0.09, "りゆう": 0.09, "シャワー": 0.09, "ちょうちょう": 0.06, "ミステリアス": 0.06,
+          "ぴょんぴょん": 0.06, "うさぎ": 0.06, "ぼうし": 0.06, "うし": 0, "とけい": 0}
 NO_BREATH = {"シャワー"}  # says ワ・ア before a breath, and so does わ alone
 
 # Examples are given in kana only; the usual spelling tells the engine where words begin.
@@ -233,6 +237,9 @@ def flaws(x):
 
 # Beats sharing the vowel, its seconds, and how far above PITCH; what worked most often comes first.
 TRIES = [(3, 0.36, 0), (2, 0.30, 0), (3, 0.36, 0.03), (3, 0.36, -0.03), (2, 0.36, 0), (3, 0.30, 0.03), (2, 0.30, 0.03), (1, 0.30, 0.02), (3, 0.33, 0.06), (2, 0.33, -0.03)]
+# As clean as the steadiest try, and a speech recogniser hears them better.
+CLEAREST = {"ウ": (3, 0.33, 0.06), "ヌ": (3, 0.33, 0.06), "ジ": (3, 0.33, 0.12), "ピ": (3, 0.36, -0.03), "プ": (1, 0.30, -0.1), "シャ": (3, 0.36, 0.03),
+            "ショ": (1, 0.30, -0.1), "ヒュ": (3, 0.33, 0.06), "ビュ": (3, 0.30, 0.03), "ビョ": (3, 0.30, 0.03)}
 
 
 def say_kana(kana):
@@ -241,7 +248,7 @@ def say_kana(kana):
     After a silence this voice starts が almost like か, so the hum that people make before が is put back."""
     sound = to_katakana(kana).replace("ヲ", "オ").replace("ヂ", "ジ").replace("ヅ", "ズ")
     best = None
-    for parts, seconds, higher in TRIES:
+    for parts, seconds, higher in [CLEAREST[sound]] if sound in CLEAREST else TRIES:
         query, start, end = in_sentence(sound, parts, seconds, PITCH + higher)
         x = end_at(synthesize(query), end)[int((start - 0.02) * SR) :]
         bad = flaws(x)
