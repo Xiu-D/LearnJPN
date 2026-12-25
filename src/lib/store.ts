@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { KANA, UNITS, type Unit } from '../data/course'
 import { KEY, keepCopy } from './keep'
 import { clearTaps, isRecord } from './songs-store'
+import { freshStudy, parseStudy, type Study } from './study/state'
 import { SKILLS, cardId, dayNumber, grade, type Cards, type Skill } from './srs'
 
 /** What was done with one song. Tap times and lyrics are in songs-store.ts. */
@@ -25,6 +26,7 @@ export interface State {
   /** Answers given per local day number. */
   days: Record<string, number>
   songs: Record<string, SongProgress>
+  study: Study
   voice: 'phone' | 'app'
   /** Sound effects, and taps in the hand in the iPhone app. */
   effects: boolean
@@ -32,7 +34,7 @@ export interface State {
   hideInstall: boolean
 }
 
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, songs: {}, voice: 'app', effects: true, openAll: false, hideInstall: false })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, songs: {}, study: freshStudy(), voice: 'app', effects: true, openAll: false, hideInstall: false })
 
 const isCard = (id: string) => {
   const [ch, skill] = id.split(':')
@@ -57,7 +59,7 @@ export function parse(text: string | null): State | null {
     const songs = Object.fromEntries(
       Object.entries(isRecord(raw.songs) ? raw.songs : {}).flatMap(([id, p]) => (isRecord(p) ? [[id, { title: p.title === true, last: count(p.last, 99), best: count(p.best, 99), quiz: count(p.quiz, 100) }]] : [])),
     )
-    return { ...fresh(), songs, done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice, effects: raw.effects !== false, openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
+    return { ...fresh(), songs, study: parseStudy(raw.study), done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice, effects: raw.effects !== false, openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
   } catch {
     return null
   }

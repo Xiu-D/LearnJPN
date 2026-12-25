@@ -1,6 +1,7 @@
 import { KANA, WORDS, clipId, toKatakana } from '../data/course'
 import { touch } from './haptics'
 import { getState } from './store'
+import { plain, sayId, type Voice } from './study/ruby'
 
 type SessionType = 'playback' | 'play-and-record' | 'ambient'
 /**
@@ -154,7 +155,14 @@ function speakByPhone(text: string, voice: SpeechSynthesisVoice, rate: number) {
 export const clipOf = (text: string) => (KANA.has(text) ? `kana/${KANA.get(text)!.id}.mp3` : `words/${clipId(text)}.mp3`)
 
 /** Says a kana or a word, after the main part of an effect asked for in the same tap. */
-export async function say(text: string, source = getState().voice): Promise<void> {
+export const say = (text: string, source = getState().voice) =>
+  // A lone は or へ can be read as a particle; katakana cannot.
+  speak(clipOf(text), KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text), source)
+
+/** Says text from content/exam or content/life, readings and marks included. Resolves when it has been said or cut short. */
+export const sayLine = (text: string, voice: Voice = 'a', source = getState().voice) => speak(`say/${sayId(text, voice)}.mp3`, plain(text), source)
+
+async function speak(clip: string, written: string, source: 'phone' | 'app'): Promise<void> {
   stopAll()
   unlock()
   const mine = turn
@@ -164,8 +172,7 @@ export async function say(text: string, source = getState().voice): Promise<void
     const free = await hit
     await wait(Math.min(HOLD.done, Math.max(0, free - context().currentTime)) * 1000)
     if (mine !== turn) return true
-    // A lone は or へ can be read as a particle; katakana cannot.
-    const said = await speakByPhone(KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text), voice, 0.8)
+    const said = await speakByPhone(written, voice, 0.8)
     // The phone's voice takes the sound away from the page.
     unlock()
     return said || mine !== turn
@@ -174,7 +181,7 @@ export async function say(text: string, source = getState().voice): Promise<void
   await null
   if (source === 'phone' && (await byPhone())) return
   try {
-    const b = await load(clipOf(text))
+    const b = await load(clip)
     const c = await awake()
     const free = await hit
     if (!c || mine !== turn) return
