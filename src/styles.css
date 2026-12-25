@@ -355,7 +355,8 @@ small {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   border-top: 1px solid var(--line);
   background: var(--panel);
   padding-bottom: calc(var(--safe-b) * 0.7);
@@ -825,6 +826,13 @@ small {
 }
 .learn-top > * {
   pointer-events: auto;
+}
+.learn-chart .kana {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.title .round + h1 {
+  margin-inline-end: auto;
 }
 .learn-top .round,
 .count,
