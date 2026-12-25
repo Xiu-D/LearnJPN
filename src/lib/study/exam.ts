@@ -523,7 +523,7 @@ export function passUnit(study: Study, unit: string, percent: number, data: Leve
   return {
     done: { ...study.done, ...Object.fromEntries(steps.map((id) => [id, best(id)])) },
     when: { ...Object.fromEntries(steps.map((id) => [id, today])), ...study.when },
-    cards: { ...study.cards, ...Object.fromEntries(cards.map((id, i) => [id, { box: 2, due: today + INTERVALS[2]! + (i % 4) }])) },
+    cards: { ...study.cards, ...Object.fromEntries(cards.map((id, i) => [id, { box: 2, due: today + INTERVALS[2]! + (i % 14) }])) },
   }
 }
 

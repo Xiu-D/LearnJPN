@@ -93,7 +93,7 @@ export function App() {
           <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (setTab(id), setChart(false))}>
             <Icon name={id} />
             {name}
-            {id === 'review' && due > 0 && <span className="badge">{due}</span>}
+            {id === 'review' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
           </button>
         ))}
       </nav>

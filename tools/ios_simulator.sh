@@ -46,7 +46,7 @@ sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/TCC/T
   "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags) VALUES ('kTCCServiceSpeechRecognition', '$id', 0, 2, 2, 1, 0)" || echo "could not allow speech recognition"
 start selftest
 shown=
-for _ in $(seq 160); do
+for _ in $(seq 200); do
   sleep 4
   plist="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences/$id.plist"
   plutil -extract 'CapacitorStorage\.selftest' raw -o "$out/selftest.json" "$plist" 2>/dev/null || true
@@ -61,4 +61,4 @@ done
 cat "$out/selftest.json"
 node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1]))
-  if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length || !r.wrote) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"
+  if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length || !r.lines || r.lines.bad.length || r.notFound || !r.wrote) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"

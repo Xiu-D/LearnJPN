@@ -8,6 +8,7 @@ import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
 import { LEVELS, loadLevel, loadScenes } from '../lib/study/content'
 import { buildStudyReview, type StudyEx } from '../lib/study/exam'
 import { buildLifeReview, type LifeStep } from '../lib/study/life'
+import { forgetMocks } from '../lib/study/mock'
 import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox } from './Fox'
@@ -425,7 +426,7 @@ function Settings({ onClose }: { onClose: () => void }) {
         {sure ? (
           <div className="row">
             <button onClick={() => setSure(false)}>先不要</button>
-            <button className="danger" onClick={() => (reset(), setSure(false), setNote('進度已經清除。'))}>
+            <button className="danger" onClick={() => (reset(), forgetMocks(), setSure(false), setNote('進度已經清除。'))}>
               確定清除
             </button>
           </div>

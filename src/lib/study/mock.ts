@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { MOCK_KEY, keepCopy } from '../keep'
 import { marked, pieces, plain, reading, sayId, type Voice } from './ruby'
 import type { Level, Listening, Mock, MockPart, Question, Reading } from './types'
 
@@ -232,7 +233,6 @@ export function place(run: Run, item: Item, option: number): Run {
   return { ...run, orders: { ...run.orders, [item.key]: order }, answers: now >= 0 ? { ...answers, [item.key]: now } : answers }
 }
 
-const KEY = 'learnjpn-mock'
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const isIndex = (x: unknown, below: number): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < below
 const IDS: SectionId[] = ['vocab', 'grammar', 'listening']
@@ -274,14 +274,16 @@ export function parseMocks(text: string | null): Saved {
 
 let saved: Saved = { runs: {}, last: {} }
 try {
-  saved = parseMocks(localStorage.getItem(KEY))
+  saved = parseMocks(localStorage.getItem(MOCK_KEY))
 } catch {
   // No storage: an exam then lasts until the app closes.
 }
 const listeners = new Set<() => void>()
 function write() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ v: 1, ...saved }))
+    const text = JSON.stringify({ v: 1, ...saved })
+    keepCopy(text, MOCK_KEY)
+    localStorage.setItem(MOCK_KEY, text)
   } catch {
     // As above.
   }
@@ -300,6 +302,12 @@ export function tick(id: string) {
 export const saveRuns = write
 export function handedIn(id: string, { print, todo, timed, answers }: Run) {
   saved = { runs: without(saved.runs, id), last: { ...saved.last, [id]: { print, todo, timed, answers } } }
+  write()
+  listeners.forEach((f) => f())
+}
+/** With all other progress. */
+export function forgetMocks() {
+  saved = { runs: {}, last: {} }
   write()
   listeners.forEach((f) => f())
 }

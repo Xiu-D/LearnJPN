@@ -6,12 +6,16 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { KANA, UNITS, WORDS } from './data/course'
 import strokeFile from './data/strokes.gen.json'
-import { clipOf, context, cue, load, say } from './lib/audio'
+import { clipOf, context, cue, load, say, sayLine } from './lib/audio'
 import { record } from './lib/recorder'
 import { askToHear, canHear, guesses, match } from './lib/speech'
 import { TRACKS, trackOf, type Track } from './lib/songs'
 import { parseLyrics, tokenize } from './lib/songs-lyrics'
+import { setState } from './lib/store'
+import { LEVELS, loadLevel, loadMock, loadNumbers, loadScenes, mocksOf } from './lib/study/content'
+import { clipsOf } from './lib/study/spoken'
 import { openVideo, type Phase, type Trouble } from './lib/video'
+import { App } from './ui/App'
 import { Session } from './ui/Session'
 import { Catch } from './ui/songs/Catch'
 import './songs.css'
@@ -54,8 +58,10 @@ async function run() {
   report.sound = await within(say('さくら').then(() => `${context().state}, ${((performance.now() - from) / 1000).toFixed(1)} s`), 10)
   report.readings = await within(tokenize(parseLyrics('夏の 海で、花火を見る\n新しい花')), 5)
   await show()
+  await lines()
   await video()
   await lesson()
+  await areas()
   report.done = true
   await show()
 }
@@ -152,5 +158,53 @@ async function lesson() {
   await write('ゃ')
   await wait(0.5)
   report.wrote = !!document.querySelector('.verdict-ok')
+}
+
+/** A sample of the sentences, and one of each voice said aloud. */
+async function lines() {
+  const [levels, mocks, scenes, numbers] = await Promise.all([Promise.all(LEVELS.map(loadLevel)), Promise.all(LEVELS.flatMap(mocksOf).map(loadMock)), loadScenes('all'), loadNumbers('all')])
+  const all = clipsOf({ levels, mocks, scenes, numbers })
+  const bad: string[] = []
+  const some = all.filter((_, i) => i % 97 === 0)
+  for (const c of some) await load(`say/${c.id}.mp3`).then((b) => b.duration > 0.2 || bad.push(c.text), (e) => bad.push(`${c.text}: ${e}`))
+  report.lines = { all: all.length, tried: some.length, bad }
+  for (const voice of ['a', 'b'] as const) {
+    const from = performance.now()
+    const one = all.find((c) => c.voice === voice && c.kind === 'line')!
+    report[`voice ${voice}`] = await within(sayLine(one.text, voice).then(() => `${((performance.now() - from) / 1000).toFixed(1)} s`), 15)
+  }
+  await show()
+}
+
+/** Pictures of the exam and everyday areas: WebKit lays out readings over kanji in its own way. */
+async function areas() {
+  setState((s) => ({ hideInstall: true, study: { ...s.study, level: 'n5', exam: '2027-07-04', since: 20812 } }))
+  const tap = async (what: string, text = '') => {
+    for (let i = 0; i < 50; i++) {
+      const el = [...document.querySelectorAll<HTMLElement>(what)].find((e) => e.textContent!.includes(text) && !(e as HTMLButtonElement).disabled)
+      if (el) return el.click(), wait(1)
+      await wait(0.2)
+    }
+    ;((report.notFound as string[] | undefined) ?? (report.notFound = [] as string[])).push(`${what} ${text}`)
+  }
+  const show = async (name: string, ...taps: [what: string, text?: string][]) => {
+    document.body.innerHTML = '<div id="root"></div>'
+    const root = createRoot(document.getElementById('root')!)
+    root.render(<App />)
+    for (const t of taps) await tap(...t)
+    await wait(1)
+    await step(name)
+    root.unmount()
+  }
+  const exam: [string, string] = ['.tabs button', '檢定']
+  const life: [string, string] = ['.tabs button', '生活']
+  const inUnit = (kind: string): [string, string?][] => [exam, ['[data-unit=n5-12]'], [`[data-step*="/${kind}"]`]]
+  await show('exam', exam)
+  await show('word', ...inUnit('words'))
+  await show('grammar', ...inUnit('grammar'))
+  await show('reading', ...inUnit('reading'))
+  await show('mock', exam, ['.mk-list button'], ['.mk-foot .main'], ['.mk-turn button:last-child'])
+  await show('street', life)
+  await show('talk', life, ['[data-shop=konbini]'], ['[data-part=talk]'], ['.lf-toggle', '中文'])
 }
 void run()

@@ -5,6 +5,8 @@ import { Preferences } from '@capacitor/preferences'
 export const KEY = 'learnjpn'
 /** Pasted lyrics and the moments tapped in songs. Apart, because they are large and are not part of a backup file. */
 export const SONG_KEY = 'learnjpn-songs'
+/** Mock exams under way, and the answers to the last one of each. Not in a backup file either. */
+export const MOCK_KEY = 'learnjpn-mock'
 const native = Capacitor.isNativePlatform()
 
 /** iOS may clear an app's web storage when space runs low, so the iPhone app keeps a second copy. */
@@ -15,7 +17,7 @@ export function keepCopy(value: string, key = KEY) {
 /** Brings the copies back when web storage is empty. Must finish before the stores load. */
 export async function restoreCopy() {
   if (!native) return
-  for (const key of [KEY, SONG_KEY])
+  for (const key of [KEY, SONG_KEY, MOCK_KEY])
     try {
       const { value } = await Preferences.get({ key })
       if (value && !localStorage.getItem(key)) localStorage.setItem(key, value)

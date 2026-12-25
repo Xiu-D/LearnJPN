@@ -127,7 +127,11 @@ it('a passed check finishes the unit and starts its cards at box 2', () => {
   const after = { ...before, ...passUnit(before, 'n5-01', 85, n5, today) }
   expect(stepsOf('n5-01', n5).every((s) => s.id in after.done && after.when[s.id] === today)).toBe(true)
   expect(after.cards[old]).toEqual({ box: 0, due: today })
-  expect(Object.values(after.cards).filter((c) => c.box === 2).every((c) => c.due >= today + 2 && c.due <= today + 5)).toBe(true)
+  // Several units may be passed in one day: their cards must not all come back together.
+  const started = Object.values(after.cards).filter((c) => c.box === 2)
+  const perDay = Array.from({ length: 14 }, (_, i) => started.filter((c) => c.due === today + 2 + i).length)
+  expect(perDay.reduce((a, b) => a + b)).toBe(started.length)
+  expect(Math.max(...perDay)).toBeLessThanOrEqual(Math.ceil(started.length / 14))
   // Saved and read again.
   expect(parseStudy(JSON.parse(JSON.stringify(after)))).toEqual(after)
   const words = skillsOf(after, n5).find((s) => s.id === 'words')!
