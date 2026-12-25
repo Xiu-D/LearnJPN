@@ -164,6 +164,15 @@ async function rounds(page, shot, name) {
   for (let n = 0; await page.locator('.exercise[data-step]').count(); n++) {
     if (n > 60) throw new Error(`${name} never ends`)
     const ex = page.locator('.exercise')
+    // The last one wrong: it comes again at once, and has to be heard again.
+    if (name === 'replies' && !seen.has('last') && (await page.evaluate(() => document.querySelector('progress').value + 1 === document.querySelector('progress').max))) {
+      seen.add('last')
+      await ex.locator('.option').nth((await ex.getAttribute('data-answer')) === '0' ? 1 : 0).click()
+      const now = await page.evaluate(() => window.sounds)
+      await page.locator('.lf-foot .main').click()
+      check(await page.waitForFunction((n) => window.sounds > n, now, { timeout: 3000 }).then(() => true, () => false), `${name}: the second try is silent`)
+      continue
+    }
     const [kind, answer, at] = await page.evaluate(() => [document.querySelector('.exercise').dataset.step, document.querySelector('.exercise').dataset.answer, document.querySelector('progress').value])
     if (!seen.has(kind)) seen.add(kind), await page.waitForTimeout(300), await shot(`${name}-${kind}`)
     if (kind === 'meet') await ex.getByRole('button', { name: '記住了' }).click()
@@ -319,7 +328,14 @@ async function exam(name, level, options) {
 }
 
 async function life(name, id, options) {
-  const { ctx, page, shot } = await open(name, options, { done: { 'h-a': 3 } })
+  const { ctx, page, shot } = await open(name, options, { done: { 'h-a': 3 } }, () => {
+    window.sounds = 0
+    const { start } = AudioBufferSourceNode.prototype
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      window.sounds++
+      return start.apply(this, a)
+    }
+  })
   const button = (n) => page.getByRole('button', { name: n, exact: true })
   await button('生活').click()
   await page.locator('[data-shop]').first().waitFor()
@@ -353,9 +369,19 @@ async function life(name, id, options) {
             break
           }
           if (await button('我說了').count()) {
-            if (first) await button('看日文，聽示範').click(), await page.waitForTimeout(200), await shot('act')
+            if (first) {
+              // The example must not be played into the open microphone.
+              await button('錄音').click()
+              await button('停止').waitFor()
+              const now = await page.evaluate(() => window.sounds)
+              await button('看日文').click()
+              await page.waitForTimeout(500)
+              check((await page.evaluate(() => window.sounds)) === now, `${name}: sound while recording`)
+              await shot('act')
+              await button('停止').click()
+              await page.getByRole('button', { name: /^(我說了|繼續)$/ }).and(page.locator(':enabled')).click()
+            } else await button('我說了').click()
             first = false
-            await button('我說了').click()
           } else await button('對方說話中，跳過').click({ timeout: 1000 }).catch(() => {})
           await page.waitForTimeout(60)
         }
