@@ -2378,6 +2378,32 @@ progress::-webkit-progress-value {
   background: #fff5de;
   color: #2a2118;
 }
+.piles {
+  margin-top: 14px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.piles li + li {
+  border-top: 1px solid var(--line);
+}
+.piles button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
+  color: var(--ink);
+  text-align: start;
+}
+.piles button:disabled,
+.piles span {
+  color: var(--soft);
+}
+.piles span {
+  margin-inline-start: auto;
+}
 .week,
 .how {
   margin-top: 28px !important;
