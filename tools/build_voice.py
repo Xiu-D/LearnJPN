@@ -30,22 +30,29 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 
 import numpy as np
-import pyworld as pw
 from scipy.signal import butter, sosfiltfilt
 
-from check_audio import AUDIO, KANA, ROOT, SR, all_words, clip_id, kana_in, loudness
+from check_audio import AUDIO, KANA, ROOT, SR, all_words, clean, clip_id, cycles, held, kana_in, loudness
 
 ENGINE = os.environ.get("VOICEVOX", "http://127.0.0.1:50121")
 VOICE = 23  # WhiteCUL, its normal style
 RECORD = ROOT / "tools/voice.gen.json"
 LOUD, PEAK = -17, 0.85
-PITCH = np.log(245)  # the middle of this voice, for a single kana
+# This voice speaks at about 245 Hz, but there its a and e sound as if it had to clear its throat. A little higher they are clean.
+PITCH = np.log(272)  # for a single kana
+RAISE = 0.12  # for words, in the same unit (the engine's pitchScale is another one)
 STEP = SR // 200
 FRAMES = 93.75  # the engine works in frames, this many a second
-VERSION = 1  # raise it after changing how clips are made, so that all are built again
+VERSION = 2  # raise it after changing how clips are made, so that all are built again
 
 # Where the pitch falls, when the engine's dictionary is wrong: after this mora, 0 for not at all.
 ACCENT = {"ゆみ": 2, "びよういん": 2}
+
+# Words in which the voice breaks or creaks at RAISE and does not at this.
+RAISES = {"いいえ": 0.21, "かお": 0.18, "そら": 0.18, "のろい": 0.18, "やっと": 0.18, "あさ": 0.15, "あざやか": 0.15, "いき": 0.15, "ぎゃく": 0.15,
+          "ひゃくえん": 0.15, "びょういん": 0.15, "びよういん": 0.15, "ぜんぜんぜんせ": 0.15, "カレー": 0.15, "スキー": 0.15, "ミニカー": 0.15, "ライオン": 0.15,
+          "しお": 0.09, "ちょうちょう": 0.06, "ミステリアス": 0.06}
+NO_BREATH = {"シャワー"}  # says ワ・ア before a breath
 
 # Examples are given in kana only; the usual spelling tells the engine where words begin.
 SPELLING = {"ねこのいえ": "猫の家", "わたしのほん": "私の本", "てがみ": "手紙", "ほしぞら": "星空", "しずかなうみ": "静かな海", "げんきなこども": "元気な子供",
@@ -61,6 +68,12 @@ def ask(path, body=None, **params):
     data = b"" if body is None else json.dumps(body).encode()
     with urllib.request.urlopen(urllib.request.Request(url, data, {"Content-Type": "application/json"}, method="POST")) as r:
         return r.read()
+
+
+@cache
+def asked(path, **params):
+    """The same few sentences are needed for every try."""
+    return ask(path, **params)
 
 
 def to_katakana(s):
@@ -108,6 +121,37 @@ def word_query(kana, jp):
     return query, note
 
 
+def breath(last, speed=1):
+    """A breath with the same vowel. Before a silence this voice sinks into a creak; before a breath it does not. The clip ends ahead of it."""
+    return last | {"text": "ハ", "consonant": "h", "consonant_length": 0.08 * speed, "vowel": last["vowel"].replace("N", "a"), "vowel_length": 0.12 * speed}
+
+
+def end_at(x, seconds):
+    """The sound up to here, dying away."""
+    x = x[: int(seconds * SR)].copy()
+    n = int(0.09 * SR)
+    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
+    return x
+
+
+def say_word(kana, query):
+    """The word cut out of running speech: a breath and です follow it without a pause."""
+    speed = query["speedScale"]
+    frames = lambda seconds: round((seconds or 0) / speed * FRAMES)
+    up = lambda m: m | {"pitch": m["pitch"] + RAISES.get(kana, RAISE) if m["pitch"] > 0 else 0}
+    phrases = [p | {"moras": [up(m) for m in p["moras"]]} for p in query["accent_phrases"]]
+    end = frames(query["prePhonemeLength"]) + sum(
+        frames(m["consonant_length"]) + frames(m["vowel_length"]) for p in phrases for m in [*p["moras"], *([p["pause_mora"]] if p["pause_mora"] else [])])
+    last = phrases[-1]["moras"][-1]
+    query = query | {"accent_phrases": phrases}
+    if last["vowel"] not in "aiueoN":  # whispered: there is no voice that could creak
+        return synthesize(query)
+    if kana not in NO_BREATH:
+        phrases[-1]["moras"].append(breath(last, speed))
+    phrases += json.loads(asked("accent_phrases", text="です"))
+    return end_at(synthesize(query), end / FRAMES)
+
+
 def pause(seconds):
     return {"text": "、", "consonant": None, "consonant_length": None, "vowel": "pau", "vowel_length": seconds, "pitch": 0}
 
@@ -117,25 +161,25 @@ def long(moras):
     return sum(round(s * FRAMES) / FRAMES for m in moras for s in (m["consonant_length"] or 0, m["vowel_length"]))
 
 
-def in_sentence(sound, parts=2, held=0.38, pitch=PITCH, touching=False):
-    """これは、か、です with the kana held a little and falling gently. Alone, the engine whispers it or cuts it short.
+def in_sentence(sound, parts=2, seconds=0.38, pitch=PITCH, touching=False):
+    """これは、か with the kana held a little and falling gently, then a breath and です. Alone, the engine whispers it or cuts it short.
 
     `parts` is how many beats share the vowel. `touching` leaves out the first pause.
     Returns the query and the seconds at which the kana begins and ends."""
-    [phrase] = json.loads(ask("accent_phrases", text=sound + "'", is_kana="true"))
+    [phrase] = json.loads(asked("accent_phrases", text=sound + "'", is_kana="true"))
     [mora] = phrase["moras"]
     if mora["consonant"]:
         mora["consonant_length"] = max(mora["consonant_length"], 0.1 if touching else 0.06)
     # A capital letter means a whispered vowel, as in the す of です.
-    mora.update(vowel=mora["vowel"].replace("I", "i").replace("U", "u"), vowel_length=held / parts)
-    fall = np.linspace(0.04, -0.04, parts) if parts > 1 else [0]
+    mora.update(vowel=mora["vowel"].replace("I", "i").replace("U", "u"), vowel_length=seconds / parts)
+    fall = np.linspace(0.02, -0.02, parts) if parts > 1 else [0]
     kana = [mora | {"pitch": pitch + f} | ({"consonant": None, "consonant_length": None} if i else {}) for i, f in enumerate(fall)]
-    query = json.loads(ask("audio_query", text="これは"))
+    query = json.loads(asked("audio_query", text="これは"))
     [before] = query["accent_phrases"]
     lead = before["moras"] if touching else [*before["moras"], pause(0.35)]
-    phrase.update(moras=[*before["moras"], *kana] if touching else kana, pause_mora=pause(0.35))
+    phrase.update(moras=[*(before["moras"] if touching else []), *kana, breath(kana[-1])], pause_mora=None)
     before["pause_mora"] = pause(0.35)
-    after = json.loads(ask("audio_query", text="です"))["accent_phrases"]
+    after = json.loads(asked("audio_query", text="です"))["accent_phrases"]
     query.update(accent_phrases=[*([] if touching else [before]), phrase, *after], speedScale=1, prePhonemeLength=0.1, postPhonemeLength=0.1)
     start = round(0.1 * FRAMES) / FRAMES + long(lead)
     return query, start, start + long(kana)
@@ -163,13 +207,6 @@ def hum():
     return sosfiltfilt(butter(4, 900, "low", fs=SR, output="sos"), x[: opens - SR // 250])[-int(0.055 * SR) :]
 
 
-def vowel(x):
-    """Loudness in dB, and where the held part of a kana begins and ends in it."""
-    env = np.convolve(steps(x), np.ones(3) / 3, "same")
-    db = 20 * np.log10(env / env.max() + 1e-4)
-    return db, int(np.argmax(db > -6)), len(db) - int(np.argmax(db[::-1] > -15))
-
-
 def filled(db):
     """The same curve without its valleys."""
     return np.minimum(np.maximum.accumulate(db), np.maximum.accumulate(db[::-1])[::-1])
@@ -177,24 +214,25 @@ def filled(db):
 
 def tone(x):
     """Pitch in semitones from its middle, in steps of 5 ms, 0 where there is none."""
-    f0, _ = pw.harvest(x, SR, f0_floor=90, f0_ceil=550, frame_period=5)
+    f0, _ = cycles(x)
     middle = np.median(f0[f0 > 0]) if (f0 > 0).any() else 1
     return 12 * np.log2(np.where(f0 > 0, f0, middle) / middle)
 
 
 def flaws(x):
     """How far a held kana is from one steady sound; 0 is perfect. The engine is not used to holding a vowel:
-    it may stop and start again half way, creak at the end or be over too soon."""
-    db, a, b = vowel(x)
-    held = db[a:b]
+    it may stop and start again half way, creak at the end, be over too soon or sound hoarse."""
+    db, a, b = held(x)
+    db = db[a:b]
     pitch = tone(x)[a:b]
-    third = max(1, len(held) // 3)
-    return (max(filled(held) - held) + 40 * np.mean(np.abs(pitch) > 4) + 60 * max(0, 0.27 - len(held) * 0.005)
-            + max(0, held[:third].mean() - held[-third:].mean() - 6) / 2 + max(0, np.ptp(np.percentile(pitch, [8, 92])) - 3) / 2)
+    third = max(1, len(db) // 3)
+    return (max(filled(db) - db) + 40 * np.mean(np.abs(pitch) > 4) + 60 * max(0, 0.27 - len(db) * 0.005)
+            + max(0, db[:third].mean() - db[-third:].mean() - 6) / 2 + max(0, np.ptp(np.percentile(pitch, [8, 92])) - 3) / 2
+            + max(0, 20 - clean(x)))
 
 
-# Beats sharing the vowel, its seconds, and how much below PITCH; what worked most often comes first.
-TRIES = [(3, 0.36, 0), (2, 0.30, 0.08), (3, 0.30, 0.08), (1, 0.30, 0), (3, 0.36, 0.08), (2, 0.36, 0), (3, 0.33, 0.04), (2, 0.33, 0.04), (3, 0.30, 0), (2, 0.30, 0), (1, 0.33, 0.04), (4, 0.36, 0.04)]
+# Beats sharing the vowel, its seconds, and how far above PITCH; what worked most often comes first.
+TRIES = [(3, 0.36, 0), (2, 0.30, 0), (3, 0.36, 0.03), (3, 0.36, -0.03), (2, 0.36, 0), (3, 0.30, 0.03), (2, 0.30, 0.03), (1, 0.30, 0.02), (3, 0.33, 0.06), (2, 0.33, -0.03)]
 
 
 def say_kana(kana):
@@ -203,27 +241,21 @@ def say_kana(kana):
     After a silence this voice starts が almost like か, so the hum that people make before が is put back."""
     sound = to_katakana(kana).replace("ヲ", "オ").replace("ヂ", "ジ").replace("ヅ", "ズ")
     best = None
-    for parts, held, lower in TRIES:
-        query, start, end = in_sentence(sound, parts, held, PITCH - lower)
-        x = synthesize(query)[int((start - 0.02) * SR) : int((end + 0.2) * SR)].copy()
+    for parts, seconds, higher in TRIES:
+        query, start, end = in_sentence(sound, parts, seconds, PITCH + higher)
+        x = end_at(synthesize(query), end)[int((start - 0.02) * SR) :]
         bad = flaws(x)
         if best is None or bad < best[0]:
             best = bad, x
-        if bad < 1.5:
+        if bad < 3:
             break
     bad, x = best
     # Level out what is left of a dip.
-    db, a, b = vowel(x)
+    db, a, b = held(x)
     lift = np.zeros(len(db))
     lift[a:b] = np.minimum(6, filled(db[a:b]) - db[a:b])
     lift = np.convolve(lift, np.hanning(9) / np.hanning(9).sum(), "same")
     x *= 10 ** (np.interp(np.arange(len(x)) / STEP - 0.5, np.arange(len(lift)), lift) / 20)
-    # Fade out before the last bit when the voice sinks into a creak there.
-    late = a + (b - a) * 3 // 4
-    creak = np.flatnonzero(np.abs(tone(x)[late:b]) > 4)
-    if len(creak):
-        at = (late + creak[0]) * STEP
-        x[at:] *= np.clip(1 - np.arange(len(x) - at) / (0.03 * SR), 0, 1)
     x = np.concatenate([np.zeros(SR // 10), x])
     if sound[0] in "ガギグゲゴザジズゼゾダデドバビブベボ":
         env = steps(x)
@@ -232,7 +264,7 @@ def say_kana(kana):
         y = hum() * 0.35 * np.sqrt(np.mean(low**2) / np.mean(hum() ** 2))
         t = np.arange(len(y)) / SR
         x[at - len(y) : at] += y * np.clip(t / 0.02, 0, 1) * np.clip((len(y) / SR - t) / 0.008, 0, 1)
-    return x, sound, f"not quite steady ({bad:.1f})" if bad > 4 else ""
+    return x, sound, f"not quite clean or steady ({bad:.1f})" if bad > 6 else ""
 
 
 def tidy(x, before=0.035, after=0.09):
@@ -281,7 +313,7 @@ def main(args):
         clip, job = item
         if len(kana_in(job[0])) > 1:
             query, note = word_query(*job)
-            x = synthesize(query)
+            x = say_word(job[0], query)
             said = "/".join("".join(m["text"] + ("'" if i + 1 == p["accent"] < len(p["moras"]) else "") for i, m in enumerate(p["moras"])) for p in query["accent_phrases"])
         else:
             x, said, note = say_kana(job[0])

@@ -1,5 +1,5 @@
 """Measures every clip in public/audio and lists the bad ones: missing, too short or long, cut at either end,
-clipped, whispered, unsteady in pitch, or louder or softer than the rest. Compares the effects with the speech too.
+clipped, whispered, hoarse, unsteady in pitch, or louder or softer than the rest. Compares the effects with the speech too.
 
     python tools/check_audio.py [-v]        (-v prints the numbers of every clip)
 """
@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-import pyworld as pw
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO = ROOT / "public/audio"
@@ -60,6 +59,38 @@ def loudness(x, rate=SR, window=0.06):
     return 10 * np.log10(np.convolve(y, np.ones(n) / n, "valid").max() + 1e-12)
 
 
+def held(x):
+    """Where the held part of a kana begins and ends, in steps of 5 ms, and its loudness in dB."""
+    env = np.sqrt(np.mean(x[: len(x) // (SR // 200) * (SR // 200)].reshape(-1, SR // 200) ** 2, axis=1))
+    env = np.convolve(env, np.ones(3) / 3, "same")
+    db = 20 * np.log10(env / env.max() + 1e-4)
+    return db, int(np.argmax(db > -6)), len(db) - int(np.argmax(db[::-1] > -15))
+
+
+def cycles(x):
+    """The voice in steps of 5 ms: its pitch in Hz, 0 where there is none, and how much clean tone there is over noise, in dB.
+    After Boersma (1993): how alike each cycle is to the next. pyworld's trackers lose this voice on some clean kana."""
+    n = SR // 25
+    x = np.pad(x - x.mean(), n // 2)
+    parts = np.lib.stride_tricks.sliding_window_view(x, n)[: len(x) - n : SR // 200]
+    window = np.hanning(n)
+    own = np.fft.irfft(np.abs(np.fft.rfft(window, 2 * n)) ** 2)[: n // 2]
+    r = np.fft.irfft(np.abs(np.fft.rfft((parts - parts.mean(axis=1, keepdims=True)) * window, 2 * n)) ** 2)[:, : n // 2] / own
+    # From 150 to 450 Hz. Two cycles are as alike as one, so shorter is better when it is close.
+    low, high = SR // 450, SR // 150
+    r = r[:, low:high] / np.maximum(r[:, :1], 1e-9)
+    at = np.argmax(r - 0.03 * np.log2(np.arange(low, high) / low), axis=1)
+    alike = np.clip(r[np.arange(len(r)), at], 1e-3, 0.9999)
+    return np.where(alike > 0.6, SR / (low + at), 0), 10 * np.log10(alike / (1 - alike))
+
+
+def clean(x):
+    """Clean tone over noise in a held vowel, in dB. A healthy a has 15 to 20; below 13 people hear a rough throat."""
+    _, a, b = held(x)
+    middle = cycles(x)[1][a + 3 : b - 3]
+    return float(np.mean(middle)) if len(middle) else 0.0
+
+
 def measure(path):
     x = decode(path)
     top = np.abs(x).max()
@@ -69,16 +100,18 @@ def measure(path):
     step = SR // 200
     env = np.sqrt(np.mean(x[: len(x) // step * step].reshape(-1, step) ** 2, axis=1))
     heard = np.flatnonzero(env > env.max() * 0.03)
-    f0, t = pw.harvest(np.ascontiguousarray(x), SR, f0_floor=90, f0_ceil=550, frame_period=5)
+    f0 = cycles(x)[0]
+    env = env[: len(f0)]
     f0 = f0[: len(env)]
-    voiced = f0[(f0 > 0) & (env[: len(f0)] > env.max() * 0.1)]
+    voiced = f0[(f0 > 0) & (env > env.max() * 0.1)]
     # Pitch cannot be measured well where the sound sets in and dies away.
-    clear = f0[(f0 > 0) & (env[: len(f0)] > env.max() * 0.25)]
+    clear = f0[(f0 > 0) & (env > env.max() * 0.25)]
     middle = 12 * np.log2(clear / np.median(clear)) if len(clear) else np.zeros(1)
     return {
         "silent": False, "peak": top, "flat": int((np.abs(x) > 0.985 * top).sum()), "loud": loudness(x), "length": (heard[-1] - heard[0] + 1) * 0.005,
         "before": heard[0] * 0.005, "start": env[0] / env.max(), "end": env[-1] / env.max(), "voiced": len(voiced) * 0.005,
         "pitch": float(np.median(voiced)) if len(voiced) else 0, "range": float(np.percentile(middle, 95) - np.percentile(middle, 5)),
+        "clean": clean(x),
     }
 
 
@@ -113,6 +146,8 @@ def check():
                     bad.append(f"{m['loud'] - usual:+.1f} dB against the others")
                 if m["voiced"] < (0.2 if n == 1 else 0.035 * n):
                     bad.append(f"whispered (voice for {m['voiced']:.2f} s)")
+                if n == 1 and c.startswith("kana") and m["clean"] < 13:
+                    bad.append(f"hoarse ({m['clean']:.1f} dB of tone over noise)")
                 if n == 1 and m["range"] > 6:
                     bad.append(f"pitch wanders over {m['range']:.1f} semitones")
             elif not (-9 if c == "sfx/tap" else -4) <= m["loud"] - usual <= 5:
