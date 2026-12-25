@@ -40,7 +40,7 @@ echo "--- app.log"; cut -c1-400 "$out/app.log" | tail -60
 gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
 ruby tools/touch/project.rb build/touch
 TEST_RUNNER_OUT="$out" xcodebuild test -project build/touch/Touch.xcodeproj -scheme Touch -destination "id=$phone" -derivedDataPath build/touch/build 2>&1 |
-  grep -E "^TOUCH|error:|\*\* TEST"
+  grep -E "TOUCH|error:|passed|\*\* TEST"
 
 # The same app with the self-test page in it.
 VITE_SELFTEST=1 npx vite build --logLevel error
