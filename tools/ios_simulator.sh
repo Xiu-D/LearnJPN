@@ -1,5 +1,6 @@
 #!/bin/bash
-# Opens the app in an iPhone simulator and runs src/selftest.tsx there. Needs a Mac with Xcode, and node_modules.
+# Opens the app in an iPhone simulator, touches it (tools/touch) and runs src/selftest.tsx there. Needs a Mac with Xcode,
+# and node_modules.
 #   tools/ios_simulator.sh <folder for screenshots and selftest.json>
 set -euo pipefail
 mkdir -p "$1"; out=$(cd "$1" && pwd)
@@ -35,6 +36,11 @@ for t in 15 30 45; do
   xcrun simctl io "$phone" screenshot "$out/app-$t.png"
 done
 echo "--- app.log"; cut -c1-400 "$out/app.log" | tail -60
+
+gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+ruby tools/touch/project.rb build/touch
+TEST_RUNNER_OUT="$out" xcodebuild test -project build/touch/Touch.xcodeproj -scheme Touch -destination "id=$phone" -derivedDataPath build/touch/build 2>&1 |
+  grep -E "^TOUCH|error:|\*\* TEST"
 
 # The same app with the self-test page in it.
 VITE_SELFTEST=1 npx vite build --logLevel error
