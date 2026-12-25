@@ -52,7 +52,7 @@ ACCENT = {"ゆみ": 2, "びよういん": 2}
 RAISES = {"いいえ": 0.21, "かお": 0.18, "そら": 0.18, "のろい": 0.18, "やっと": 0.18, "あさ": 0.15, "あざやか": 0.15, "いき": 0.15, "ぎゃく": 0.15,
           "ひゃくえん": 0.15, "びょういん": 0.15, "びよういん": 0.15, "ぜんぜんぜんせ": 0.15, "カレー": 0.15, "スキー": 0.15, "ミニカー": 0.15, "ライオン": 0.15,
           "しお": 0.09, "ちょうちょう": 0.06, "ミステリアス": 0.06}
-NO_BREATH = {"シャワー"}  # says ワ・ア before a breath
+NO_BREATH = {"シャワー"}  # says ワ・ア before a breath, and so does わ alone
 
 # Examples are given in kana only; the usual spelling tells the engine where words begin.
 SPELLING = {"ねこのいえ": "猫の家", "わたしのほん": "私の本", "てがみ": "手紙", "ほしぞら": "星空", "しずかなうみ": "静かな海", "げんきなこども": "元気な子供",
@@ -177,7 +177,7 @@ def in_sentence(sound, parts=2, seconds=0.38, pitch=PITCH, touching=False):
     query = json.loads(asked("audio_query", text="これは"))
     [before] = query["accent_phrases"]
     lead = before["moras"] if touching else [*before["moras"], pause(0.35)]
-    phrase.update(moras=[*(before["moras"] if touching else []), *kana, breath(kana[-1])], pause_mora=None)
+    phrase.update(moras=[*(before["moras"] if touching else []), *kana, *([] if sound == "ワ" else [breath(kana[-1])])], pause_mora=None)
     before["pause_mora"] = pause(0.35)
     after = json.loads(asked("audio_query", text="です"))["accent_phrases"]
     query.update(accent_phrases=[*([] if touching else [before]), phrase, *after], speedScale=1, prePhonemeLength=0.1, postPhonemeLength=0.1)

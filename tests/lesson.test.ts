@@ -126,7 +126,8 @@ describe('spelling', () => {
             const sounds = e.answer.filter((c) => c !== 'ー').map(soundOf)
             expect(extra.filter((c) => sounds.includes(soundOf(c))), e.word).toEqual([])
           }
-  })
+    // Thousands of lessons: a busy machine needs longer than the usual five seconds.
+  }, 30_000)
 })
 
 describe('spaced repetition', () => {

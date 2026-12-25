@@ -37,6 +37,7 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - Speech is recognised only in the iPhone app; the web version compares by ear, because recognition is unreliable in home-screen web apps (WebKit bug 225298). Recognition makes mistakes, so it never blocks a lesson or grades a card.
 - Recognition hints are all words of the row, never only the expected one.
 - File names in `public/` stay plain ASCII: signing tools on Windows can fail on others.
+- At a low pitch and before a silence the voice sinks into a creak that learners hear as phlegm, though a speech recogniser does not mind it. `tools/build_voice.py` therefore cuts every clip from running speech, a little higher than the voice's own middle; `tools/check_audio.py` measures hoarseness.
 - The voice is VOICEVOX:WhiteCUL. Its terms require that credit wherever the clips are used: keep it in Settings and README.
 - An answer's effect is heard first and the word after it: call `cue` and `say` in the same tap and `src/lib/audio.ts` puts them in order.
 - iOS audio: `audioSession` must go back to `playback` after recording, or sound comes from the earpiece.
