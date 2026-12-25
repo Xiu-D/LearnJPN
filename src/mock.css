@@ -166,6 +166,15 @@
   border-bottom: 2px solid currentColor;
   vertical-align: -0.12em;
 }
+.mk-num {
+  display: inline-block;
+  min-width: 3em;
+  margin-inline: 0.2em;
+  border: 1.5px solid currentColor;
+  font-size: 0.85em;
+  line-height: 1.5;
+  text-align: center;
+}
 .mk-part {
   display: flex;
   align-items: baseline;
@@ -296,6 +305,9 @@
 }
 
 /* A sentence in four pieces */
+.mk-jp:has(> span > span > .mk-slot) {
+  line-height: 2.35;
+}
 .mk-slot {
   display: inline-grid;
   place-items: center;
@@ -637,6 +649,9 @@ button.mk-slot::after {
 }
 .mk-review .mk-options .key small {
   color: var(--red);
+}
+.mk-review .mk-options .key .mk-ok {
+  color: var(--good);
 }
 .mk-why {
   line-height: 1.75;

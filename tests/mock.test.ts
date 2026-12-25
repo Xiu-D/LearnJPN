@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { loadMock, mocksOf } from '../src/lib/study/content'
 import { choose, itemsOf, nextSection, pagesOf, parseMocks, place, printOf, scoreOf, scriptOf, starSlot, startRun, toPractise, type Answers, type SectionId } from '../src/lib/study/mock'
 import type { Mock, Question } from '../src/lib/study/types'
 
@@ -22,7 +23,7 @@ const mock: Mock = {
       id: 'grammar', name: '{文法|ぶんぽう}', zh: '文法、讀解', minutes: 40,
       parts: [
         { name: 'もんだい1', kind: 'star', ask: '★', zh: '排句子', pick: [q('{私|わたし}は＿＿★＿です。', ['a', 'b', 'c', 'd'], 2)] },
-        { name: 'もんだい2', kind: 'read', ask: 'よみます', zh: '讀短文', read: [{ id: 'r', title: '信', text: [['あ。', '啊']], qs: [q('いつ？', ['a', 'b', 'c', 'd']), q('どこ？', ['a', 'b', 'c', 'd'], 3)] }] },
+        { name: 'もんだい2', kind: 'read', ask: 'よみます', zh: '讀短文', read: [{ id: 'r', title: '信', text: [['{町|まち}に{（1）|いち}。', '啊']], qs: [q('いつ？', ['a', 'b', 'c', 'd']), q('どこ？', ['a', 'b', 'c', 'd'], 3)] }] },
       ],
     },
     {
@@ -51,6 +52,9 @@ describe('the paper', () => {
   it('hides readings only where they are the answer', () => {
     expect(itemsOf(vocab).map((x) => [x.skill, x.bare])).toEqual([['read', true], ['read', true], ['write', true], ['fill', false], ['same', false]])
   })
+  it('tells a text with gaps from one with questions about it', () => {
+    expect(itemsOf(grammar).map((x) => x.skill)).toEqual(['order', 'text', 'text'])
+  })
   it('notices that the questions changed', () => {
     const other = structuredClone(mock)
     other.sections[0]!.parts[0]!.pick![0]!.answer = 2
@@ -60,7 +64,7 @@ describe('the paper', () => {
 
 it('says what the real exam says, in order', () => {
   const [task, reply] = itemsOf(hearing).map((x) => scriptOf(x.listen!))
-  expect(task!.map((s) => s.jp)).toEqual(['なにをしますか。', 'ね。', 'はい。', 'なにをしますか。'])
+  expect(task!.map((s) => s.jp)).toEqual(['ね。', 'はい。', 'なにをしますか。'])
   expect(reply!.map((s) => [s.option, s.voice])).toEqual([[undefined, 'a'], [0, 'b'], [0, 'b'], [1, 'b'], [1, 'b'], [2, 'b'], [2, 'b']])
 })
 
@@ -110,4 +114,16 @@ describe('a run', () => {
     expect(parseMocks(text({ ...r, left: 'x' })).runs).toEqual({})
     for (const t of [null, '', '{', '[]', '{"v":2}']) expect(parseMocks(t)).toEqual({ runs: {}, last: {} })
   })
+})
+
+it('knows what each part of the shipped papers tests', async () => {
+  const written = { n5: ['read', 'write', 'fill', 'same'], n4: ['read', 'write', 'fill', 'same', 'use'] }
+  for (const level of ['n5', 'n4'] as const) {
+    expect(mocksOf(level)).toHaveLength(2)
+    for (const id of mocksOf(level)) {
+      const items = (await loadMock(id)).sections.flatMap(itemsOf)
+      expect([...new Set(items.map((x) => x.skill))], id).toEqual([...written[level], 'grammar', 'order', 'text', 'passage', 'task', 'point', 'say', 'reply'])
+      expect(new Set(items.filter((x) => x.bare).map((x) => x.skill)), id).toEqual(new Set(['read', 'write']))
+    }
+  }
 })

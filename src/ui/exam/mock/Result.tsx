@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sayLine, stopAll } from '../../../lib/audio'
-import { FULL, LEAST, PASS, SKILLS, itemsOf, percent, scoreOf, scriptOf, sectionOf, toPractise, type Item, type Taken } from '../../../lib/study/mock'
+import { FULL, LEAST, NAMES, PASS, SKILLS, itemsOf, percent, scoreOf, scriptOf, sectionOf, toPractise, type Item, type Taken } from '../../../lib/study/mock'
 import type { Mock, Question } from '../../../lib/study/types'
 import { Icon, Sheet } from '../../bits'
 import { Fox } from '../../Fox'
@@ -16,7 +16,7 @@ export function Result({ mock, taken, fresh, onClose, onAgain }: { mock: Mock; t
   const [open, setOpen] = useState<Item | null>(null)
   const shown = all ? items : wrong
   const short = score.total === null ? 0 : PASS[mock.level] - score.total
-  const names = taken.todo.map((id) => sectionOf(mock, id).zh).join('、')
+  const names = taken.todo.map((id) => NAMES[id]).join('、')
   const parts = [...new Set(shown.map((x) => x.part))]
   return (
     <main className="mk">
@@ -203,7 +203,23 @@ function Review({ list, item, chosen, onItem }: { list: Item[]; item: Item; chos
           ))}
         {!listen && (
           <p className="mk-ask-line">
-            <Jp text={q.q} />
+            {star ? (
+              <Jp
+                text={q.q}
+                slot={(_, isStar) => (
+                  <span className={`mk-slot ${isStar ? 'mk-full' : ''}`}>
+                    {isStar && (
+                      <>
+                        <Jp text={q.options[q.answer]!} />
+                        <sup aria-hidden="true">★</sup>
+                      </>
+                    )}
+                  </span>
+                )}
+              />
+            ) : (
+              <Jp text={q.q} />
+            )}
             {(q as Question).zh && <small><Zh text={(q as Question).zh!} /></small>}
           </p>
         )}
@@ -214,7 +230,7 @@ function Review({ list, item, chosen, onItem }: { list: Item[]; item: Item; chos
                 {i + 1}
               </i>
               <Jp text={o} />
-              <small>{i === q.answer ? (chosen === i ? '你答對了' : star ? '★ 的答案' : '正確答案') : chosen === i ? '你選的' : ''}</small>
+              <small className={chosen === i && i === q.answer ? 'mk-ok' : ''}>{i === q.answer ? (chosen === i ? '你答對了' : star ? '★ 的答案' : '正確答案') : chosen === i ? '你選的' : ''}</small>
             </li>
           ))}
         </ul>

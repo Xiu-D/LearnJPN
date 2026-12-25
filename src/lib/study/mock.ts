@@ -4,6 +4,8 @@ import type { Level, Listening, Mock, MockPart, Question, Reading } from './type
 
 export type Section = Mock['sections'][number]
 export type SectionId = Section['id']
+/** The same names at every level, whatever the paper says. */
+export const NAMES: Record<SectionId, string> = { vocab: '文字、語彙', grammar: '文法、讀解', listening: '聽解' }
 
 /** What a part tests, as the result calls it, and what to do about it. */
 export const SKILLS = {
@@ -46,13 +48,15 @@ export interface Page {
   read?: Reading
 }
 
+/** A numbered gap in a text. */
+export const GAP = /（\d）/
 const hasKanji = (s: string) => pieces(s).some((p) => p.read)
 const gives = (q: Question) => marked(q.q) !== '' && reading(marked(q.q)) === reading(q.options[q.answer]!)
 
 function skillOf(section: SectionId, part: MockPart, bare: boolean): Skill {
   if (part.kind === 'listen') return part.listen![0]!.kind
   if (part.kind === 'star') return 'order'
-  if (part.kind === 'read') return part.read!.some((r) => r.text.some(([jp]) => /[＿★]/.test(jp))) ? 'text' : 'passage'
+  if (part.kind === 'read') return part.read!.some((r) => r.text.some(([jp]) => GAP.test(plain(jp)))) ? 'text' : 'passage'
   if (section === 'grammar') return 'grammar'
   const q = part.pick![0]!
   if (bare) return hasKanji(marked(q.q)) ? 'read' : 'write'
@@ -100,14 +104,14 @@ export interface Spoken {
 }
 const DIGITS = ['{1|いち}', '{2|に}', '{3|さん}', '{4|よん}']
 /**
- * What is heard, in order. As in the exam, the question comes before a conversation and again after it, and the
- * options of say and reply are only spoken.
+ * What is heard, in order. The narrator's first line already asks what a conversation is played for; the question
+ * comes again after it. The options of say and reply are only spoken.
  */
 export function scriptOf(l: Listening): Spoken[] {
   const aloud = l.kind === 'say' || l.kind === 'reply'
   const lines = l.lines.map((x): Spoken => ({ jp: x.jp, voice: x.who === 'b' ? 'b' : 'a', rest: 500 }))
   const q: Spoken[] = l.q ? [{ jp: l.q, voice: 'a', rest: 1200 }] : []
-  if (!aloud) return [...q, ...lines, ...q]
+  if (!aloud) return [...lines, ...q]
   // Whoever is spoken to answers.
   const voice: Voice = l.kind === 'reply' && lines.at(-1)?.voice === 'a' ? 'b' : 'a'
   return [

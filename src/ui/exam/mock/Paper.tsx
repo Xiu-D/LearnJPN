@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { choose, pagesOf, place, starSlot, type Item, type Run, type Section } from '../../../lib/study/mock'
+import { NAMES, choose, pagesOf, place, starSlot, type Item, type Run, type Section } from '../../../lib/study/mock'
 import type { Question } from '../../../lib/study/types'
 import { Icon, Sheet } from '../../bits'
 import { Ask, Bubbles, Jp, Zh } from './Jp'
@@ -43,7 +43,7 @@ export function Paper({ section, run, onChange, onLeave, onHandIn }: SheetProps)
           <Icon name="close" />
         </button>
         <p>
-          {section.zh}
+          {NAMES[section.id]}
           <small>
             {numbers}，共 {items.length} 題
           </small>

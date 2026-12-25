@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { stopAll, unlock } from '../../../lib/audio'
 import { loadMock } from '../../../lib/study/content'
-import { handedIn, itemsOf, nextSection, printOf, runOf, saveRuns, scoreOf, sectionOf, setRun, startRun, tick, useMocks, type Run, type SectionId } from '../../../lib/study/mock'
+import { NAMES, handedIn, itemsOf, nextSection, printOf, runOf, saveRuns, scoreOf, sectionOf, setRun, startRun, tick, useMocks, type Run, type SectionId } from '../../../lib/study/mock'
 import { answeredStudy, finishMock, setStudy, useStudy } from '../../../lib/study/store'
 import type { Mock } from '../../../lib/study/types'
 import { Icon } from '../../bits'
@@ -126,9 +126,9 @@ function Exam({ id, mock, onClose }: { id: string; mock: Mock; onClose: () => vo
       <main className="mk">
         <Top onClose={onClose} />
         <div className="mk-break">
-          <h1>{late ? '時間到，考卷收走了' : `${before.zh}交卷了`}</h1>
+          <h1>{late ? '時間到，考卷收走了' : `${NAMES[before.id]}交卷了`}</h1>
           <p>
-            下一節是{section!.zh}，{run.timed ? `${section!.minutes} 分鐘` : '不計時'}。可以先休息，準備好再開始。
+            下一節是{NAMES[section!.id]}，{run.timed ? `${section!.minutes} 分鐘` : '不計時'}。可以先休息，準備好再開始。
           </p>
           {section!.id === 'listening' && <p>聽解會自己一題一題播下去。請把音量打開，或戴上耳機。</p>}
           <button
@@ -138,7 +138,7 @@ function Exam({ id, mock, onClose }: { id: string; mock: Mock; onClose: () => vo
               change({ ...run, rest: false })
             }}
           >
-            開始{section!.zh}
+            開始{NAMES[section!.id]}
           </button>
           <button className="quiet" onClick={onClose}>
             下次再繼續
@@ -187,7 +187,7 @@ function Cover({ id, mock, run, onClose, onStart, onResult }: { id: string; mock
         </div>
         {run && now ? (
           <div className="mk-kept">
-            <h2>上次做到{now.zh}</h2>
+            <h2>上次做到{NAMES[now.id]}</h2>
             <p>
               答了 {Object.keys(run.answers).length} 題
               {run.timed && now.id !== 'listening' && `，這一節還剩 ${Math.ceil(run.left / 60)} 分鐘`}。
@@ -198,7 +198,7 @@ function Cover({ id, mock, run, onClose, onStart, onResult }: { id: string; mock
             <fieldset className="group">
               <legend>這次要考</legend>
               {choice('all', '整份考卷', `${all} 分鐘，分三節，中間可以休息，最後估算分數`)}
-              {mock.sections.map((s) => choice(s.id, `只考${s.zh}`, `${s.minutes} 分鐘，${itemsOf(s).length} 題`))}
+              {mock.sections.map((s) => choice(s.id, `只考${NAMES[s.id]}`, `${s.minutes} 分鐘，${itemsOf(s).length} 題`))}
             </fieldset>
             <div className="group">
               <label>

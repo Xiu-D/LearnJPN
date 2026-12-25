@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { GAP } from '../../../lib/study/mock'
 import { pieces, type Piece } from '../../../lib/study/ruby'
 import { useStudy } from '../../../lib/study/store'
 
@@ -10,6 +11,12 @@ export function Jp({ text, readings = 'all', slot }: { text: string; readings?: 
   const { ruby } = useStudy()
   let slots = 0
   const piece = (p: Piece, i: number) => {
+    if (GAP.test(p.text))
+      return (
+        <span key={i} className="mk-num">
+          {p.text.slice(1, -1)}
+        </span>
+      )
     if (p.read) {
       if (!ruby || readings === 'none' || (readings === 'rest' && p.mark)) return p.text
       return (
@@ -19,8 +26,8 @@ export function Jp({ text, readings = 'all', slot }: { text: string; readings?: 
         </ruby>
       )
     }
-    return p.text.split(/([＿★])/).map((t, j) => {
-      if (t !== '＿' && t !== '★') return t
+    return p.text.split(slot ? /([＿★])/ : /(＿)/).map((t, j) => {
+      if (t !== '＿' && !(slot && t === '★')) return t
       return <span key={`${i}-${j}`}>{slot ? slot(slots++, t === '★') : <span className="mk-gap" role="img" aria-label="空格" />}</span>
     })
   }

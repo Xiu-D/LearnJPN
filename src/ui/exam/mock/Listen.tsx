@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { load, phoneVoice, sayLine, stopAll, unlock } from '../../../lib/audio'
-import { choose, pagesOf, scriptOf, type Spoken } from '../../../lib/study/mock'
+import { NAMES, choose, pagesOf, scriptOf, type Spoken } from '../../../lib/study/mock'
 import { reading, sayId } from '../../../lib/study/ruby'
 import { Icon } from '../../bits'
 import { Jp, Zh } from './Jp'
@@ -97,9 +97,9 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
           <Icon name="close" />
         </button>
         <p>
-          {section.zh}
+          {NAMES[section.id]}
           <small>
-            第 {at + 1} 題，共 {all} 題
+            進度 {at + 1} / {all}
           </small>
         </p>
       </header>
