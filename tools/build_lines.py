@@ -25,12 +25,13 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from pathlib import Path
+from threading import Lock
 from zlib import crc32
 
 import numpy as np
 
 import build_voice as voice
-from build_voice import FRAMES, SR, ask, breath, encode, long, sounds, synthesize, tidy, to_katakana
+from build_voice import FRAMES, SR, ask, breath, encode, sounds, synthesize, tidy, to_katakana
 from check_audio import ROOT, cycles, kana_in
 from study import BRACES, plain, reading, spoken
 
@@ -197,37 +198,45 @@ def said(phrases):
 
 # ---------------------------------------------------------------- how it sounds
 
-def with_breaths(phrases, higher, speed):
-    """The query, and [when a group of words ends, when the sound may come back] in seconds, with the vowels to be judged."""
-    frames = lambda seconds: round((seconds or 0) / speed * FRAMES) / FRAMES
-    now, cuts, vowels, out = frames(0.1), [], [], []
+def frames(seconds):
+    """Seconds as the engine takes them: whole frames."""
+    return round((seconds or 0) * FRAMES) / FRAMES
+
+
+def with_breaths(phrases, higher, speed, now):
+    """These phrases beginning at `now` seconds: what the engine gets, [when a group of words ends, when the next begins],
+    the vowels to be judged as (from, to, whether before a pause), and when all is over."""
+    cuts, vowels, out = [], [], []
+    slower = lambda m, up=0: m | {"consonant_length": m["consonant_length"] and m["consonant_length"] / speed, "vowel_length": m["vowel_length"] / speed, "pitch": m["pitch"] + up if m["pitch"] > 0 else 0}
     for n, p in enumerate(phrases):
-        moras = [m | {"pitch": m["pitch"] + higher if m["pitch"] > 0 else 0} for m in p["moras"]]
+        final = n + 1 == len(phrases)
+        moras = [slower(m, higher) for m in p["moras"]]
         last = moras[-1]
-        ends = bool(p["pause_mora"]) or n + 1 == len(phrases)
         if p["is_interrogative"] and last["pitch"] > 0:
-            moras.append({"text": last["text"], "consonant": None, "consonant_length": None, "vowel": last["vowel"], "vowel_length": 0.15, "pitch": min(last["pitch"] + 0.3, 6.6)})
+            # The voice rises on one more beat of the same vowel, as the engine's own setting does it.
+            moras.append(last | {"consonant": None, "consonant_length": None, "vowel_length": 0.15 / speed, "pitch": min(last["pitch"] + 0.3, 6.6)})
+        ends = bool(p["pause_mora"]) or final
         for i, m in enumerate(moras):
             now += frames(m["consonant_length"])
             if m["vowel"] in "aiueoN":
                 vowels.append((now, now + frames(m["vowel_length"]), ends and i + 1 == len(moras)))
             now += frames(m["vowel_length"])
-        rest = p["pause_mora"]
-        if ends and last["vowel"] in "aiueoN":
-            sigh = breath(moras[-1], speed)
-            moras.append(sigh)
-            end = now
-            now += frames(sigh["consonant_length"]) + frames(sigh["vowel_length"])
-            if rest:
-                rest = rest | {"vowel_length": max(0.15, rest["vowel_length"] - 0.2 * speed)}
-            cuts.append((end, now + frames(rest and rest["vowel_length"])))
-        now += frames(rest and rest["vowel_length"])
+        rest = p["pause_mora"] and slower(p["pause_mora"])
+        if ends:
+            end, gap = now, BETWEEN if final else rest["vowel_length"]
+            if last["vowel"] in "aiueoN":
+                moras.append(breath(moras[-1]))
+                now += frames(moras[-1]["consonant_length"]) + frames(moras[-1]["vowel_length"])
+                gap = max(0.15, gap - (now - end))
+            rest = voice.pause(gap)
+            now += frames(gap)
+            if last["vowel"] in "aiueoN":
+                cuts.append((end, now))
         out.append(p | {"moras": moras, "pause_mora": rest, "is_interrogative": False})
-    return out, cuts, vowels
+    return out, cuts, vowels, end
 
 
 def without_breaths(x, cuts):
-    x = x.copy()
     for end, back in cuts:
         a, b, n, m = int(end * SR), int((back - 0.04) * SR), int(0.07 * SR), int(0.02 * SR)
         x[a - n : a] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
@@ -236,55 +245,81 @@ def without_breaths(x, cuts):
     return x
 
 
-def tones(x, vowels, span):
-    """Clean tone over noise, in dB, of each vowel: those before a pause and the others."""
-    clean = cycles(x, **span)[1]
-    ends, inside = [], []
-    for a, b, end in vowels:
-        part = clean[int(a * 200) + 3 : int(b * 200) - 2]
-        if len(part):
-            (ends if end else inside).append(float(part.mean()))
-    return ends, inside
-
-
-def say_line(phrases, who, speed):
+def say_together(items, who):
+    """[(sound, tone over noise of its vowels before a pause, of its other vowels)] for [(phrases, how much higher, speed)].
+    One long stretch takes the engine a third less time than many short ones."""
     speaker, higher, span = VOICES[who]
-    query = {"speedScale": speed, "pitchScale": 0, "intonationScale": 1, "volumeScale": 1, "prePhonemeLength": 0.1 * speed, "postPhonemeLength": 0.1 * speed, "kana": ""}
-    best = None
-    for more in (0, 0.06, -0.06):
-        moras, cuts, vowels = with_breaths(phrases, higher + more, speed)
-        x = synthesize(query | {"accent_phrases": moras}, speaker)
-        ends, inside = tones(x, vowels, span)
-        worst = min(ends, default=20)
-        if best is None or worst > best[1] + 2:
-            best = without_breaths(x, cuts), worst, inside
-        if worst >= GOOD[who]:
-            break
-    return best
+    now, everything, parts = frames(0.1), [], []
+    for phrases, more, speed in items:
+        out, cuts, vowels, end = with_breaths(phrases, higher + more, speed, now)
+        parts.append((now, end, cuts, vowels))
+        everything += out
+        now = cuts[-1][1] if cuts and cuts[-1][0] == end else end + frames(BETWEEN)
+    query = {"accent_phrases": everything, "speedScale": 1, "pitchScale": 0, "intonationScale": 1, "volumeScale": 1, "prePhonemeLength": 0.1, "postPhonemeLength": 0.1, "kana": ""}
+    with ENGINE:
+        x = synthesize(query, speaker)
+    # A pause at the very end is dropped by some versions of the engine.
+    assert abs(len(x) / SR - now - 0.1) < 0.02 or abs(len(x) / SR - now - 0.1 + BETWEEN) < 0.3, f"timing is off: {len(x) / SR} s, expected {now + 0.1}"
+    clean = cycles(x, **span)[1]
+    x = without_breaths(x.copy(), [c for *_, cuts, _ in parts for c in cuts])
+    said = []
+    for start, end, _, vowels in parts:
+        tones = [(last, float(np.mean(clean[int(a * 200) + 3 : int(b * 200) - 2]))) for a, b, last in vowels if (b - a) * 200 > 7]
+        said.append((x[max(0, int((start - 0.1) * SR)) : int((end + 0.1) * SR)], [t for last, t in tones if last], [t for last, t in tones if not last]))
+    return said
 
 
 # The end of a line below this is tried again a little higher and lower.
 GOOD = {"a": 10, "b": 8}
+BETWEEN = 0.35  # seconds from one line to the next
+ENGINE = Lock()  # it uses all processors for one request; two at once take longer
 
 
-def say(job):
-    """The sound, what was said, the tone of its worst end, and what is odd about it."""
-    kana, who, kind = reading(job["text"]), job["voice"], job["kind"]
-    beats = kana_in("".join(re.findall("[ぁ-ゖァ-ヺー]", kana)))
-    if who == "a" and kind == "word" and len(beats) == 1:
-        x, read, note = voice.say_kana(beats[0])
-        return x, read, None, note
-    phrases, given, wrong = phrases_for(job["text"], VOICES[who][0])
-    note = f"still read {said(phrases)}" if wrong else ""
-    speed = SPEED[kind] if kind != "word" else {2: 0.72, 3: 0.8}.get(len(beats), SPEED["word"])
-    if who == "a" and kind == "word" and not any(p["pause_mora"] or p["is_interrogative"] for p in phrases):
-        if len(phrases) == 1 and "".join(beats) in voice.ACCENT:
-            phrases[0]["accent"] = voice.ACCENT["".join(beats)] or len(phrases[0]["moras"])
-            phrases = json.loads(ask("mora_data", phrases))
-        query = {"accent_phrases": phrases, "speedScale": speed, "pitchScale": 0, "intonationScale": 1, "volumeScale": 1, "prePhonemeLength": 0.08, "postPhonemeLength": 0.14, "kana": ""}
-        return voice.say_word("".join(beats), query), said(phrases), None, note
-    x, worst, _ = say_line(phrases, who, speed)
-    return x, said(phrases), worst, note
+def beats_of(job):
+    return kana_in("".join(re.findall("[ぁ-ゖァ-ヺー]", reading(job["text"]))))
+
+
+def alone(job):
+    """Single kana are held as in the course, and a few words cannot stand a breath."""
+    return job["voice"] == "a" and job["kind"] == "word" and (len(beats_of(job)) == 1 or "".join(beats_of(job)) in voice.NO_BREATH)
+
+
+def pace(job):
+    """Words are said more slowly than people talk, and short words slower still, as in the course."""
+    return SPEED[job["kind"]] if job["kind"] != "word" else {2: 0.72, 3: 0.8}.get(len(beats_of(job)), SPEED["word"])
+
+
+def say(jobs):
+    """[(sound, what was said, the tone of its worst end, what is odd about it)] for some lines of one voice."""
+    who = jobs[0]["voice"]
+    if alone(jobs[0]):
+        [job] = jobs
+        kana = "".join(beats_of(job))
+        with ENGINE:
+            if len(beats_of(job)) == 1:
+                x, read, note = voice.say_kana(kana)
+                return [(x, read, None, note)]
+            query, note = voice.word_query(kana, plain(job["text"]))
+            return [(voice.say_word(kana, query), said(query["accent_phrases"]), None, note)]
+    read = []
+    for job in jobs:
+        phrases, _, wrong = phrases_for(job["text"], VOICES[who][0])
+        kana, more = "".join(beats_of(job)), 0
+        if who == "a" and job["kind"] == "word":
+            more = voice.RAISES.get(kana, voice.RAISE) - voice.RAISE
+            if kana in voice.ACCENT and len(phrases) == 1:
+                phrases[0]["accent"] = voice.ACCENT[kana] or len(phrases[0]["moras"])
+                phrases = json.loads(ask("mora_data", phrases))
+        read.append((phrases, more, pace(job), f"still read {said(phrases)}" if wrong else ""))
+    best = [None] * len(jobs)
+    for tries in ((0,), (0.06, -0.06)):
+        again = [(i, t) for i in range(len(jobs)) for t in tries if best[i] is None or best[i][1] < GOOD[who]]
+        if again:
+            for (i, _), (x, ends, _) in zip(again, say_together([(read[i][0], read[i][1] + t, read[i][2]) for i, t in again], who)):
+                worst = min(ends, default=99)
+                if best[i] is None or worst > best[i][1] + 2:
+                    best[i] = x, worst
+    return [(x, said(p), None if worst == 99 else worst, note) for (x, worst), (p, _, _, note) in zip(best, read)]
 
 
 # ---------------------------------------------------------------- files
@@ -293,6 +328,27 @@ def recipe(job):
     """Changes when the clip would come out differently."""
     fixed = [f"{k}{v}" for k, v in [*ACCENT.items(), *SAID.items()] if f"{{{k[0]}|{k[1]}}}" in job["text"]]
     return f"{crc32(repr((VERSION, RATE, job['voice'], job['kind'], job['text'], fixed)).encode()):08x}"
+
+
+def groups(todo):
+    """Some lines of one voice at a time, up to about 25 seconds."""
+    out = []
+    for who in VOICES:
+        some, length = [], 0
+        for item in todo.items():
+            if item[1]["voice"] != who:
+                continue
+            if alone(item[1]):
+                out.append([item])
+                continue
+            some.append(item)
+            length += 0.6 + 0.14 * len(beats_of(item[1])) / pace(item[1])
+            if length > 25:
+                out.append(some)
+                some, length = [], 0
+        if some:
+            out.append(some)
+    return out
 
 
 def readings(todo):
@@ -329,30 +385,31 @@ def main(args):
         todo = {i: j for i, j in todo.items() if not (OUT / f"{i}.mp3").exists() or record.get(i, [""])[0] != recipe(j)}
     began = saved = time.time()
 
-    def one(item):
-        clip, job = item
-        x, read, worst, note = say(job)
-        part = OUT / f"{clip}.part.mp3"
-        encode(tidy(x), part, RATE)
-        part.replace(OUT / f"{clip}.mp3")
-        return clip, [recipe(job), read, *([] if worst is None else [round(worst, 1)])], note and f"{plain(job['text'])}: {note}"
+    def one(group):
+        out = []
+        for (clip, job), (x, read, worst, note) in zip(group, say([job for _, job in group])):
+            part = OUT / f"{clip}.part"
+            encode(tidy(x), part, RATE)
+            part.replace(OUT / f"{clip}.mp3")
+            out.append((clip, [recipe(job), read, *([] if worst is None else [round(worst, 1)])], note and f"{plain(job['text'])}: {note}"))
+        return out
 
-    notes = []
-    with ThreadPoolExecutor(2) as pool:
-        try:
-            for n, (clip, made, note) in enumerate(pool.map(one, todo.items()), 1):
-                record[clip] = made
-                if note:
-                    notes.append(note)
-                if time.time() > saved + 30:
-                    save(record)
-                    saved = time.time()
-                    print(f"{n} of {len(todo)}, {(saved - began) / n * (len(todo) - n) / 60:.0f} minutes left", flush=True)
-        except (KeyboardInterrupt, urllib.error.URLError) as e:
-            pool.shutdown(cancel_futures=True)
-            sys.exit(f"Stopped: {e or 'interrupted'}. Run it again to go on; the engine is started with tools/voicevox.sh.")
-        finally:
-            save(record)
+    notes, done, batches = [], 0, groups(todo)
+    pool = ThreadPoolExecutor(3)
+    try:
+        for made in pool.map(one, batches):
+            done += len(made)
+            record |= {clip: m for clip, m, _ in made}
+            notes += [note for *_, note in made if note]
+            if time.time() > saved + 30:
+                save(record)
+                saved = time.time()
+                print(f"{done} of {len(todo)}, {(saved - began) / done * (len(todo) - done) / 60:.0f} minutes left", flush=True)
+    except (KeyboardInterrupt, urllib.error.URLError, ConnectionError) as e:
+        sys.exit(f"Stopped: {e or 'interrupted'}. Run it again to go on; tools/voicevox.sh starts the engine.")
+    finally:
+        pool.shutdown(cancel_futures=True)
+        save(record)
     for old in OUT.glob("*.mp3"):
         if old.stem not in everything:
             old.unlink()
