@@ -61,4 +61,4 @@ done
 cat "$out/selftest.json"
 node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1]))
-  if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length || !r.lines || r.lines.bad.length || r.notFound || !r.wrote) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"
+  if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length || !r.lines || r.lines.bad.length || r.notFound || !r.wrote || !r.done) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"

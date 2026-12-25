@@ -13,6 +13,7 @@ import { TRACKS, trackOf, type Track } from './lib/songs'
 import { parseLyrics, tokenize } from './lib/songs-lyrics'
 import { setState } from './lib/store'
 import { LEVELS, loadLevel, loadMock, loadNumbers, loadScenes, mocksOf } from './lib/study/content'
+import { plain, sayId } from './lib/study/ruby'
 import { clipsOf } from './lib/study/spoken'
 import { openVideo, type Phase, type Trouble } from './lib/video'
 import { App } from './ui/App'
@@ -168,6 +169,13 @@ async function lines() {
   const some = all.filter((_, i) => i % 97 === 0)
   for (const c of some) await load(`say/${c.id}.mp3`).then((b) => b.duration > 0.2 || bad.push(c.text), (e) => bad.push(`${c.text}: ${e}`))
   report.lines = { all: all.length, tried: some.length, bad }
+  // Two sentences with a second of silence between them: does iOS keep the first?
+  const talk = scenes.find((s) => s.id === 'konbini')!.talks.flatMap((t) => t.lines).filter((l) => l.who === 'a').slice(0, 2)
+  const [one, two] = await Promise.all(talk.map((l) => load(`say/${sayId(l.jp)}.mp3`)))
+  const both = new Float32Array(one!.length + two!.length + one!.sampleRate)
+  both.set(one!.getChannelData(0))
+  both.set(two!.getChannelData(0), one!.length + one!.sampleRate)
+  report.twoSentences = { said: talk.map((l) => plain(l.jp)).join(' '), heard: await within(guesses([], both, one!.sampleRate).then((g) => g.map((h) => h.text)), 25) }
   for (const voice of ['a', 'b'] as const) {
     const from = performance.now()
     const one = all.find((c) => c.voice === voice && c.kind === 'line')!

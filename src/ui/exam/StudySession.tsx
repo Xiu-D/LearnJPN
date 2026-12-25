@@ -96,13 +96,14 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
     const size = !ok || !counts ? 0 : r.now % 10 === 0 ? 3 : r.now % 5 === 0 ? 2 : r.now === 3 ? 1 : 0
     if (size) setParty((p) => ({ size, beat: p.beat + 1 }))
   }
-  const onAnswer = (ok: boolean) => {
+  /** `fair` is false for a listening question that had to be read: it says nothing about the ear. */
+  const onAnswer = (ok: boolean, fair = true) => {
     if (!step || answer !== null) return
     const { ex, retry } = step
     react(ok)
     setAnswer(ok)
     // A second try right after seeing the answer shows nothing about memory.
-    answeredStudy(retry ? null : cardOf(ex), ok)
+    answeredStudy(retry || !fair ? null : cardOf(ex), ok)
     if (!retry) {
       run.current.asked++
       if (ok) run.current.right++
@@ -127,7 +128,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
     <main className="session lesson study" style={paint(field)}>
       <View />
       <header className="session-top beam">
-        <button className="round round-clear" aria-label="離開" onClick={() => (at ? setLeaving(true) : onClose())}>
+        <button className="round round-clear" aria-label="離開" onClick={() => (clearTimeout(timer.current), at ? setLeaving(true) : onClose())}>
           <Icon name="close" />
         </button>
         <progress max={steps.length} value={at} aria-label="進度" />

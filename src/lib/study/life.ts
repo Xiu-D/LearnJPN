@@ -211,13 +211,18 @@ export function nearMisses(show: string, others: string[], rng: Rng, n = 3): str
     if (i === 0 && unit === '-') return []
     const clock = before === ':' || unit === ':'
     const v = Number(m[1]!.replace(/,/g, ''))
-    const most = unit === '月' ? 12 : unit === '日' ? 31 : before === ':' || unit === '分' || unit === '秒' ? 59 : unit === '時' || clock ? (v > 12 ? 24 : 12) : Infinity
+    const most = unit === '月' ? 12 : unit === '日' ? 31 : before === ':' || unit === '分' || unit === '秒' ? 59 : unit === '時' || clock ? (v > 12 ? 23 : 12) : Infinity
     return twists(m[1]!, most, before === ':', unit === '日', rng).map((s) => text.slice(0, m.index) + s + text.slice(m.index + parts[i]![1]!.length))
   })
   const half = /午[前後]/.test(text) ? [text.replace(/午[前後]/, (x) => (x === '午前' ? '午後' : '午前'))] : []
+  // 4月31日 would give itself away.
+  const real = (s: string) => {
+    const [, month, day] = /(\d+)月(\d+)日/.exec(s) ?? []
+    return !month || Number(day) <= new Date(2028, Number(month), 0).getDate()
+  }
   const out = new Set<string>()
   // In turn from every number in it, so that both the hour and the minutes matter.
-  for (let i = 0; i < 12 && out.size < n; i++) for (const list of shuffle(each, rng)) if (list[i] && out.size < n) out.add(list[i]!)
+  for (let i = 0; i < 12 && out.size < n; i++) for (const list of shuffle(each, rng)) if (list[i] && real(list[i]!) && out.size < n) out.add(list[i]!)
   if (half[0] && !out.has(half[0])) out.size >= n ? (out.delete([...out].at(-1)!), out.add(half[0])) : out.add(half[0])
   for (const o of shuffle(others, rng)) if (out.size < n && o !== show && !out.has(o)) out.add(o)
   out.delete(text)
@@ -244,25 +249,88 @@ export function numberSteps(sets: NumberSet[], typed: boolean, rng: Rng): LifeSt
 
 /* What the phone understood of a whole sentence */
 
+const COUNTED: Record<string, string> = { ひとつ: '1つ', ふたつ: '2つ', みっつ: '3つ', よっつ: '4つ', いつつ: '5つ', むっつ: '6つ', ななつ: '7つ', やっつ: '8つ', ここのつ: '9つ', ひとり: '1人', ふたり: '2人' }
+const UNITS: Record<string, number> = { 十: 10, 百: 100, 千: 1000, 万: 10000 }
+/** Every number in digits, for iOS writes 2人, 二人 and 1万円 as it pleases. */
+const inDigits = (s: string) =>
+  s
+    .normalize('NFKC')
+    .replace(new RegExp(Object.keys(COUNTED).join('|'), 'g'), (w) => COUNTED[w]!)
+    .replace(/(\d),(?=\d{3})/g, '$1')
+    .replace(/[\d〇零一二三四五六七八九十百千万]+/g, (run) => {
+      let all = 0
+      let part = 0
+      let n: number | null = null
+      for (const c of run) {
+        const unit = UNITS[c]
+        if (!unit) n = (n ?? 0) * 10 + (/\d/.test(c) ? Number(c) : Math.max(0, '〇一二三四五六七八九'.indexOf(c)))
+        else if (unit < 10000) (part += (n ?? 1) * unit), (n = null)
+        else (all += (part + (n ?? (part ? 0 : 1))) * unit), (part = 0), (n = null)
+      }
+      return String(all + part + (n ?? 0))
+    })
 /** は and へ are written one way and said another; which one iOS gives as the reading varies. */
-const flat = (s: string) => sounds(s).replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/^(えっと|えと|あのお|あの|ええ)+(?=.{3})/, '')
-function distance(a: string, b: string) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+const flat = (s: string) => sounds(inDigits(s)).toLowerCase().replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/^(えっと|えと|あのお|あの|ええ)+(?=.{3})/, '')
+
+/** How alike two lines are, 0 to 1, and what stands in one in place of what in the other. */
+function compare(a: string, b: string): { like: number; swaps: [string, string][] } {
+  const cost = [Array.from({ length: b.length + 1 }, (_, j) => j)]
   for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
-    row = next
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(row[j - 1]! + 1, cost[i - 1]![j]! + 1, cost[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+    cost.push(row)
   }
-  return row[b.length]!
+  const swaps: [string, string][] = []
+  let [x, y] = ['', '']
+  const cut = () => (x && y && swaps.push([x, y]), ([x, y] = ['', '']))
+  for (let i = a.length, j = b.length; i || j; ) {
+    const here = cost[i]![j]!
+    if (i && j && a[i - 1] === b[j - 1] && here === cost[i - 1]![j - 1]) cut(), i--, j--
+    else if (i && j && here === cost[i - 1]![j - 1]! + 1) (x = a[--i]! + x), (y = b[--j]! + y)
+    else if (i && here === cost[i - 1]![j]! + 1) x = a[--i]! + x
+    else y = b[--j]! + y
+  }
+  cut()
+  return { like: 1 - cost[a.length]![b.length]! / Math.max(a.length, b.length, 1), swaps }
 }
+/** Another word, not a sound misheard. A kanji or a digit is a word by itself. */
+const another = ([x, y]: [string, string]) => /[\p{Script=Han}\da-z]/u.test(x + y) || (Math.min(x.length, y.length) > 1 && Math.max(x.length, y.length) > 2)
+const NOT = /(?<!すみ)ません|ない|なかった/g
+const count = (s: string, what: RegExp) => s.match(what)?.length ?? 0
+const all = (s: string, what: RegExp) => [...inDigits(s).toUpperCase().matchAll(what)].map((m) => m[0])
+/** Whether one says yes, M or 3 where the other says no, L or 4: a small change of sound, but nobody would take it for the same. */
+function against(want: Jp, { text, reading: read }: Heard) {
+  const said = reading(want)
+  if (count(said, NOT) !== count(read, NOT)) return true
+  if ((/^はい/.test(said) && /^いいえ/.test(read)) || (/^いいえ/.test(said) && /^はい/.test(read))) return true
+  return [/\d+/g, /[A-Z]+/g].some((what) => {
+    const [a, b] = [all(plain(want), what), all(text, what)]
+    return a.some((x) => !b.includes(x)) && b.some((x) => !a.includes(x))
+  })
+}
+
 export type LineGrade = { grade: 'clear' | 'close' | 'none' } | { grade: 'other'; text: string }
-/** How much of the line came through. A sentence with one word misheard was still understood. */
+/** How much of the line came through. A sentence with a sound misheard or a part left out was still understood; one with another word in it was not. */
 export function matchLine(want: Jp, heard: Heard[]): LineGrade {
   if (!heard.length) return { grade: 'none' }
-  const goals = [reading(want), plain(want)].map(flat)
-  const like = (h: Heard) => Math.max(...[h.reading, h.text].map(flat).flatMap((x) => goals.map((g) => 1 - distance(x, g) / Math.max(x.length, g.length, 1))))
-  const best = Math.max(...heard.slice(0, 3).map(like))
-  return best >= 0.85 ? { grade: 'clear' } : best >= 0.6 ? { grade: 'close' } : { grade: 'other', text: heard[0]!.text }
+  const goals = [reading(want), plain(want)]
+  // Stretches of it from one comma or stop to another: iOS may lose what comes before a pause.
+  const parts = goals.flatMap((g) => {
+    const each = g.split(/(?<=[、。！？])/)
+    return each.flatMap((_, i) => each.slice(i).map((_, n) => flat(each.slice(i, i + n + 1).join(''))))
+  })
+  let best = 0
+  for (const h of heard.slice(0, 3))
+    for (const said of [h.reading, h.text].map(flat)) {
+      if (goals.some((g) => flat(g) === said)) return { grade: 'clear' }
+      if (said.length > 3 && parts.includes(said)) best = Math.max(best, 0.7)
+      if (against(want, h)) continue
+      for (const g of goals) {
+        const { like, swaps } = compare(said, flat(g))
+        if (!swaps.some(another)) best = Math.max(best, !swaps.length && like >= 0.6 ? Math.max(like, 0.7) : like)
+      }
+    }
+  return best >= 0.85 ? { grade: 'clear' } : best >= 0.7 ? { grade: 'close' } : { grade: 'other', text: heard[0]!.text }
 }
 
 /** Black or white, whichever is easier to read on a colour. */

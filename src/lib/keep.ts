@@ -14,13 +14,22 @@ export function keepCopy(value: string, key = KEY) {
   if (native) void Preferences.set({ key, value }).catch(() => {})
 }
 
-/** Brings the copies back when web storage is empty. Must finish before the stores load. */
+/** Whether there is something, and it can be read. */
+function sound(text: string | null) {
+  try {
+    return typeof JSON.parse(text ?? '') === 'object'
+  } catch {
+    return false
+  }
+}
+
+/** Brings the copies back when web storage is empty or damaged. Must finish before the stores load. */
 export async function restoreCopy() {
   if (!native) return
   for (const key of [KEY, SONG_KEY, MOCK_KEY])
     try {
       const { value } = await Preferences.get({ key })
-      if (value && !localStorage.getItem(key)) localStorage.setItem(key, value)
+      if (value && !sound(localStorage.getItem(key))) localStorage.setItem(key, value)
     } catch {
       // The copy is only a safety net.
     }

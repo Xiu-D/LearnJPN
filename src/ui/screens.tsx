@@ -5,10 +5,11 @@ import { cue, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
-import { LEVELS, loadLevel, loadScenes } from '../lib/study/content'
-import { buildStudyReview, type StudyEx } from '../lib/study/exam'
+import { LEVELS, loadLevel, loadScenes, wordItem } from '../lib/study/content'
+import { buildStudyReview, itemsOf, type StudyEx } from '../lib/study/exam'
 import { buildLifeReview, type LifeStep } from '../lib/study/life'
 import { forgetMocks } from '../lib/study/mock'
+import { dropCards } from '../lib/study/store'
 import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox } from './Fox'
@@ -275,9 +276,25 @@ export function Review({ start, onExam, onLife }: { start: Start; onExam: (list:
       id: 'exam',
       name: '檢定',
       n: LEVELS.reduce((n, l) => n + count(`${l}|`), 0),
-      go: async () => onExam(buildStudyReview(s.study.cards, today, await Promise.all(LEVELS.filter((l) => count(`${l}|`)).map(loadLevel)))),
+      go: async () => {
+        const levels = await Promise.all(LEVELS.filter((l) => count(`${l}|`)).map(loadLevel))
+        for (const d of levels) dropCards(d.level, (item) => itemsOf(d).has(item))
+        const list = buildStudyReview(getState().study.cards, today, levels)
+        if (list.length) onExam(list)
+      },
     },
-    { id: 'life', name: '生活', n: count('life|'), go: async () => onLife(buildLifeReview(s.study.cards, today, await loadScenes('all'), Math.random, REVIEW_SIZE)) },
+    {
+      id: 'life',
+      name: '生活',
+      n: count('life|'),
+      go: async () => {
+        const scenes = await loadScenes('all')
+        const taught = new Set(scenes.flatMap((x) => x.words.map((w) => wordItem('life', w))))
+        dropCards('life', (item) => taught.has(item))
+        const list = buildLifeReview(getState().study.cards, today, scenes, Math.random, REVIEW_SIZE)
+        if (list.length) onLife(list)
+      },
+    },
   ] as const
   const first = piles.find((p) => p.n > 0)
   return (

@@ -33,10 +33,14 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
   const timer = useRef(0)
   const { step, second } = turns[at]!
 
+  /** The question whose sound could not be played, offline before it was ever heard: it is shown instead, and grades no card. */
+  const [mute, setMute] = useState(-1)
+
+  // The place in the list, not the question: a second try may follow the first at once.
   useEffect(() => {
-    if (step.t === 'meet') void sayLine(step.word.jp)
-    else if (step.sound) void sayLine(step.sound.jp, step.sound.voice)
-  }, [step])
+    if (step.t === 'meet') return void sayLine(step.word.jp)
+    if (step.sound) void sayLine(step.sound.jp, step.sound.voice).then((ok) => ok || setMute(at))
+  }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const next = () => {
@@ -62,7 +66,7 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
     cue(ok ? 'right' : 'wrong', r.now)
     // What was heard is said again only after a mistake; what was read is always said.
     if (step.after.jp && (!ok || !step.sound)) void sayLine(step.after.jp, step.sound?.voice)
-    answeredStudy(second ? null : step.card, ok)
+    answeredStudy(second || mute === at ? null : step.card, ok)
     setPicked({ ok, what })
     setCheer((c) => ({ mood: ok ? 'happy' : 'fall', streak: r.now, beat: c.beat + 1 }))
     const size = !ok ? 0 : r.now % 10 === 0 ? 3 : r.now % 5 === 0 ? 2 : r.now === 3 ? 1 : 0
@@ -73,14 +77,14 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
   }
 
   return (
-    <Room title={title} color={color} close="close" onClose={() => (at ? setLeaving(true) : onClose())} progress={{ at, of: turns.length }}>
+    <Room title={title} color={color} close="close" onClose={() => (clearTimeout(timer.current), at ? setLeaving(true) : onClose())} progress={{ at, of: turns.length }}>
       {party.size > 0 && <Party key={party.beat} size={party.size} />}
       <Cheer value={cheer}>
         {/* data-answer lets a test know what to tap. */}
         <div className="exercise" key={at} data-step={step.t} data-answer={step.t === 'ask' ? step.answer : step.t === 'keys' ? step.show.replace(/\D/g, '') : undefined}>
           {step.t === 'meet' && <Meet word={step.word} onNext={next} />}
-          {step.t === 'ask' && <Question ask={step} picked={picked} onPick={(i) => answer(i === step.answer, i)} />}
-          {step.t === 'keys' && <Keypad step={step} picked={picked} onEnter={(n) => answer(n === step.show.replace(/\D/g, ''), n)} />}
+          {step.t === 'ask' && <Question ask={step} mute={mute === at} picked={picked} onPick={(i) => answer(i === step.answer, i)} />}
+          {step.t === 'keys' && <Keypad step={step} mute={mute === at} picked={picked} onEnter={(n) => answer(n === step.show.replace(/\D/g, ''), n)} />}
           {step.t !== 'meet' && (
             <footer className={`lf-foot ${picked ? (picked.ok ? 'lf-ok' : 'lf-no') : ''}`} role="status">
               {picked && (
@@ -141,9 +145,16 @@ const Meet = ({ word, onNext }: { word: Extract<LifeStep, { t: 'meet' }>['word']
   </>
 )
 
+const Mute = ({ text }: { text: string }) => (
+  <div className="lf-asked" role="status">
+    <Jp text={text} />
+    <p className="lf-when">聲音沒有載入，這題先用看的。連上網路後就聽得到。</p>
+  </div>
+)
+
 const long = (o: Option) => !!o.jp || (o.zh?.length ?? 0) > 8
 
-function Question({ ask, picked, onPick }: { ask: Ask; picked: { ok: boolean; what: number | string } | null; onPick: (i: number) => void }) {
+function Question({ ask, mute, picked, onPick }: { ask: Ask; mute: boolean; picked: { ok: boolean; what: number | string } | null; onPick: (i: number) => void }) {
   const pics = ask.options.some((o) => o.pic)
   const shows = ask.options.some((o) => o.show)
   const rows = !pics && !shows && ask.options.some(long)
@@ -152,7 +163,7 @@ function Question({ ask, picked, onPick }: { ask: Ask; picked: { ok: boolean; wh
       <div className="stage">
         <h2 className="ask">{ask.ask}</h2>
         {ask.sign ? <SignBoard {...ask.sign} /> : null}
-        {ask.sound && !picked && <LineButton text={ask.sound.jp} voice={ask.sound.voice} big />}
+        {ask.sound && !picked && (mute ? <Mute text={ask.sound.jp} /> : <LineButton text={ask.sound.jp} voice={ask.sound.voice} big />)}
         {!picked && ask.jp && (
           <p className="lf-asked">
             <Jp text={ask.jp} />
@@ -221,7 +232,7 @@ function Question({ ask, picked, onPick }: { ask: Ask; picked: { ok: boolean; wh
 }
 
 /** The till's keys: type the price that was called out. */
-function Keypad({ step, picked, onEnter }: { step: Extract<LifeStep, { t: 'keys' }>; picked: { ok: boolean; what: number | string } | null; onEnter: (digits: string) => void }) {
+function Keypad({ step, mute, picked, onEnter }: { step: Extract<LifeStep, { t: 'keys' }>; mute: boolean; picked: { ok: boolean; what: number | string } | null; onEnter: (digits: string) => void }) {
   const [typed, setTyped] = useState('')
   const alive = useAlive()
   const press = (d: string) => {
@@ -250,6 +261,8 @@ function Keypad({ step, picked, onEnter }: { step: Extract<LifeStep, { t: 'keys'
               <Jp text={step.after.jp} />
             </p>
           </div>
+        ) : mute ? (
+          <Mute text={step.sound.jp} />
         ) : (
           <button className="second lf-again" onClick={() => void sayLine(step.sound.jp, step.sound.voice)}>
             <Icon name="sound" />

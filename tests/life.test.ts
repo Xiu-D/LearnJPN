@@ -82,6 +82,9 @@ describe('numbers by ear', () => {
     expect([...many('午前7:15')]).toContain('午後7:15')
     for (const x of many('7:55')) expect(x).toMatch(/^([1-9]|1[0-2]):[0-5]\d$/)
     for (const x of many('12月31日')) expect(x).toMatch(/^([1-9]|1[0-2])月([1-9]|[12]\d|3[01])日$/)
+    // No day or hour that does not exist: it would be out at once.
+    for (const x of many('8月31日')) expect(x).not.toMatch(/^([469]|11)月31日|^2月3/)
+    for (const x of many('14:20')) expect(x).toMatch(/^(1?\d|2[0-3]):/)
     for (const x of many('090-1234-5678')) expect(x).toMatch(/^090-\d{4}-\d{4}$/)
   })
   it('offers four different answers for everything in the game', () => {
@@ -101,6 +104,12 @@ describe('numbers by ear', () => {
   })
 })
 
+it('does not give a reply away by its length', () => {
+  const sizes = scenes.flatMap((s) => s.replies.map((r) => r.options.map((o) => ({ ok: o.ok, n: reading(o.jp).length }))))
+  const longest = sizes.filter((all) => all.every((o) => o.ok || o.n < all.find((x) => x.ok)!.n))
+  expect(longest.length / sizes.length).toBeLessThan(0.4)
+})
+
 describe('a whole sentence', () => {
   const want = '{私|わたし}は{水|みず}を{二|ふた}つお{願|ねが}いします。'
   const hear = (text: string, r = text) => matchLine(want, [{ text, reading: r }]).grade
@@ -114,6 +123,26 @@ describe('a whole sentence', () => {
     expect(matchLine(want, [{ text: 'トイレはどこですか', reading: 'トイレはどこですか' }])).toEqual({ grade: 'other', text: 'トイレはどこですか' })
     expect(matchLine(want, [])).toEqual({ grade: 'none' })
     expect(matchLine('はい。', [{ text: 'いいえ', reading: 'いいえ' }]).grade).toBe('other')
+  })
+  it('does not take one word for another', () => {
+    const grade = (line: string, text: string, r: string) => matchLine(line, [{ text, reading: r }]).grade
+    expect(grade('{薬|くすり}のアレルギーがあります。', '薬のアレルギーがありません', 'くすりのアレルギーがありません')).toBe('other')
+    expect(grade('{M|エム}サイズでお{願|ねが}いします。', 'Lサイズでお願いします', 'エルサイズでおねがいします')).toBe('other')
+    expect(grade('{昨日|きのう}から{熱|ねつ}があります。', '明日から熱があります', 'あしたからねつがあります')).toBe('other')
+    expect(grade('{三|みっ}つ、お{願|ねが}いします。', '4つお願いします', 'よっつおねがいします')).toBe('other')
+    expect(grade('はい、わかりました。', 'はい、入ります', 'はいはいります')).toBe('other')
+    // Read otherwise, but the same word.
+    expect(grade('{昨日|きのう}から{熱|ねつ}があります。', '昨日から熱があります', 'さくじつからねつがあります')).toBe('clear')
+    expect(grade('{二人|ふたり}です。', '2人です', 'ににんです')).toBe('clear')
+    expect(grade('{一万円札|いちまんえんさつ}は{使|つか}えますか。', '10,000円札は使えますか', 'いちまんえんさつはつかえますか')).toBe('clear')
+  })
+  it('understands every line said right, also without its beginning', () => {
+    for (const { jp, who } of scenes.flatMap((s) => s.talks.flatMap((t) => t.lines))) {
+      if (who !== 'a') continue
+      expect(matchLine(jp, [{ text: plain(jp), reading: reading(jp) }]).grade, jp).toBe('clear')
+      const rest = (s: string) => s.replace(/^(はい|いいえ|すみません)[、。]/, '')
+      if (reading(rest(jp)).length > 4) expect(matchLine(jp, [{ text: plain(rest(jp)), reading: reading(rest(jp)) }]).grade, jp).not.toBe('other')
+    }
   })
   it("tells the learner's lines of each talk apart", () => {
     for (const s of scenes)

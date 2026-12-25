@@ -11,9 +11,10 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,mp3,png}'],
-        // Thousands of sentences: each is kept from the first time it is heard, instead of all of them from the start.
+        // Thousands of sentences: each is kept from the first time it is heard, instead of all of them from the start,
+        // and fetched again behind the scenes, for a clip that is recorded anew keeps its name.
         globIgnores: ['**/audio/say/**'],
-        runtimeCaching: [{ urlPattern: /\/audio\/say\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'say-1', cacheableResponse: { statuses: [200] } } }],
+        runtimeCaching: [{ urlPattern: /\/audio\/say\/.*\.mp3$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'say-1', cacheableResponse: { statuses: [200] } } }],
         maximumFileSizeToCacheInBytes: 4_000_000,
       },
       manifest: {

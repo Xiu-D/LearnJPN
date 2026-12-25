@@ -94,7 +94,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
     <main className="session lesson" style={{ '--field': colors.color, '--on': colors.on } as React.CSSProperties}>
       <View />
       <header className="session-top beam">
-        <button className="round round-clear" aria-label="離開" onClick={() => (at ? setLeaving(true) : onClose())}>
+        <button className="round round-clear" aria-label="離開" onClick={() => (clearTimeout(timer.current), at ? setLeaving(true) : onClose())}>
           <Icon name="close" />
         </button>
         <progress max={steps.length} value={at} aria-label="進度" />

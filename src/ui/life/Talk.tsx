@@ -175,6 +175,8 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
     setProblem('')
     setAt(at + 1)
   }
+  /** Not while the microphone is open: it would take the example for the learner. */
+  const hearLine = (l: TalkLine) => phase === 'ready' && void sayLine(l.jp, voiceOf(l))
   const playMine = (m = mine) => {
     if (!m) return
     stopAll()
@@ -244,7 +246,7 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
         <p className="lf-when"><Zh text={talk.place} /></p>
         <ul className="lf-chat" ref={box}>
           {talk.lines.slice(0, yours ? at : at + 1).map((l, i) => (
-            <Bubble key={i} line={l} scene={scene} zh live={i === at} onTap={() => void sayLine(l.jp, voiceOf(l))} />
+            <Bubble key={i} line={l} scene={scene} zh live={i === at} onTap={() => hearLine(l)} />
           ))}
           {yours && (
             <li className="lf-cue">
@@ -254,8 +256,8 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
               {shown ? (
                 <Jp text={line.jp} />
               ) : (
-                <button className="quiet" onClick={() => (setShown(true), void sayLine(line.jp))}>
-                  看日文，聽示範
+                <button className="quiet" onClick={() => (setShown(true), hearLine(line))}>
+                  {phase === 'ready' ? '看日文，聽示範' : '看日文'}
                 </button>
               )}
             </li>

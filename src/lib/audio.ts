@@ -159,10 +159,10 @@ export const say = (text: string, source = getState().voice) =>
   // A lone は or へ can be read as a particle; katakana cannot.
   speak(clipOf(text), KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text), source)
 
-/** Says text from content/exam or content/life, readings and marks included. Resolves when it has been said or cut short. */
+/** Says text from content/exam or content/life, readings and marks included. Resolves when it has been said or cut short; false when nothing could be heard. */
 export const sayLine = (text: string, voice: Voice = 'a', source = getState().voice) => speak(`say/${sayId(text, voice)}.mp3`, plain(text), source)
 
-async function speak(clip: string, written: string, source: 'phone' | 'app'): Promise<void> {
+async function speak(clip: string, written: string, source: 'phone' | 'app'): Promise<boolean> {
   stopAll()
   unlock()
   const mine = turn
@@ -179,21 +179,22 @@ async function speak(clip: string, written: string, source: 'phone' | 'app'): Pr
   }
   // The caller may ask for its effect only after this.
   await null
-  if (source === 'phone' && (await byPhone())) return
+  if (source === 'phone' && (await byPhone())) return true
   try {
     const b = await load(clip)
     const c = await awake()
     const free = await hit
-    if (!c || mine !== turn) return
+    if (!c || mine !== turn) return mine !== turn
     // Never later than the longest effect: a new context starts its clock again.
     const at = Math.max(c.currentTime, Math.min(free, c.currentTime + HOLD.done))
     for (const g of tails) g.gain.setTargetAtTime(0.3, Math.max(c.currentTime, at - 0.03), 0.04)
     const { ended, node } = playBuffer(b, { at })
     speaking = node
     await ended
+    return true
   } catch {
     // No clip, or offline before it was cached. If the phone cannot say it either, reading still works.
-    if (source !== 'phone') await byPhone()
+    return source !== 'phone' && byPhone()
   }
 }
 

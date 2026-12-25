@@ -11,14 +11,18 @@ import { Jp, SayLine, Zh } from './Jp'
 type Of<T extends StudyEx['t']> = Extract<StudyEx, { t: T }>
 interface Props<T extends StudyEx['t']> {
   ex: Of<T>
-  onAnswer: (ok: boolean) => void
+  onAnswer: (ok: boolean, fair?: boolean) => void
   onNext: () => void
 }
 
-const useSayOnce = (text: string | null) =>
+/** True once it turned out that nothing can be heard. */
+const useSayOnce = (text: string | null) => {
+  const [mute, setMute] = useState(false)
   useEffect(() => {
-    if (text) void sayLine(text)
+    if (text) void sayLine(text).then((ok) => ok || setMute(true))
   }, [text])
+  return mute
+}
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 /** Lets a long word shrink to stay on one line; readings may be wider than the kanji below them. */
 const fit = (jp: string) => ({ '--letters': Math.max(plain(jp).length, reading(jp).length * 0.55) }) as React.CSSProperties
@@ -83,12 +87,12 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
   const alone = /^\[[^\]]*\]$/.test(q)
   const inChinese = ask === 'mean' || ask === 'heard'
   const done = picked !== null
-  useSayOnce(ask === 'heard' ? ex.sound : null)
+  const mute = useSayOnce(ask === 'heard' ? ex.sound : null)
   const pick = (i: number) => {
     if (done) return
     setPicked(i)
     if (ask !== 'heard' || i !== ex.answer) void sayLine(ex.sound)
-    onAnswer(i === ex.answer)
+    onAnswer(i === ex.answer, !mute)
   }
   return (
     <>
@@ -96,7 +100,7 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
         <Hang>
           <div className={`card card-ask ${done ? 'swing' : ''}`}>
             <h2 className="ask">{alone ? (ask === 'yomi' ? '怎麼唸？' : '日文怎麼寫？') : ASK[ask]}</h2>
-            {ask === 'heard' && !done ? (
+            {ask === 'heard' && !done && !mute ? (
               <SayLine text={ex.sound} big />
             ) : inChinese || alone ? (
               <strong className="ex-big" style={fit(q)}>
@@ -107,6 +111,7 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
                 <Jp text={done && ex.full ? ex.full : q} hide={!done} spell={ask === 'hyoki' && !done} />
               </p>
             )}
+            {mute && !done && <span className="soft">聲音沒有載入，這題先用看的。</span>}
             {ex.zh && <span className="soft">{ex.zh}</span>}
           </div>
         </Hang>
