@@ -19,7 +19,7 @@ final class TouchTest: XCTestCase {
         let size = button.frame
         for n in 1...times {
             move()
-            sleep(1)
+            usleep(700_000)
             print("TOUCH \(self.name) \(n): \(button.frame), at first \(size)")
             guard button.frame != size else { continue }
             if let folder = ProcessInfo.processInfo.environment["OUT"] {
@@ -30,15 +30,15 @@ final class TouchTest: XCTestCase {
     }
 
     func testTwoFingersApart() { keeps("歌曲", times: 1) { page.pinch(withScale: 2.5, velocity: 3) } }
-    func testTwoTapsBesideEverything() { keeps("歌曲") { page.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.42)).doubleTap() } }
-    func testTwoTapsOnButtons() {
+
+    /// Two quick taps all over a lesson: on buttons, on letters, on nothing, and while the next page comes up.
+    func testTwoTapsEverywhere() {
         page.buttons["開始認識"].doubleTap()
-        keeps("離開", times: 5) { page.buttons["繼續"].doubleTap() }
-    }
-    func testTwoTapsIntoALesson() {
-        keeps("歌曲") {
-            page.buttons["開始認識"].doubleTap()
-            page.buttons["離開"].tap()
+        let places = stride(from: 0.92, to: 0.2, by: -0.09).flatMap { y in [0.75, 0.5, 0.25].map { CGVector(dx: $0, dy: y) } }
+        var at = 0
+        keeps("離開", times: places.count) {
+            page.coordinate(withNormalizedOffset: places[at]).doubleTap()
+            at += 1
         }
     }
 }

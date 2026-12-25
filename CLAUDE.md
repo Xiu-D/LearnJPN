@@ -46,6 +46,7 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - Handwriting (`lib/stroke.ts`) judges shape, direction and order. Place counts only among the strokes of one letter, so a letter may stand beside the model or be smaller or larger; a stroke that is right but misplaced gets a hint and no mistake.
 - Where 繼續 is shown after an answer only a tap goes on, never a timer: a finger on its way to the button would touch the next question.
 - Two taps in quick succession: the second must not act on what has just appeared, be it a page or the verdict (`useSettling`). The e2e job `hasty` tries both rules.
+- Nothing may enlarge the page: Safari does when the second of two taps hits nothing that can be tapped (as while settling), and Capacitor then blocks the way back. The viewport tag prevents it; `tools/touch` tries it with real touches in the simulator.
 - While the microphone is open nothing may be played: it would be taken for the learner.
 - `matchLine` (`study/life.ts`) praises a spoken sentence only when no number, no negation and no other word was changed; a part left out is fine.
 - An answer's effect is heard first and the word after it: call `cue` and `say` in the same tap and `src/lib/audio.ts` puts them in order.
