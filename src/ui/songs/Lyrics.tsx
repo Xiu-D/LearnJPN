@@ -255,11 +255,13 @@ function Fill({ tokens, others }: { tokens: Token[]; others: Token[][] }) {
   const task = useMemo(() => gaps(tokens, others, Math.random), [tokens, others])
   const [filled, setFilled] = useState(0)
   const [wrong, setWrong] = useState<string | null>(null)
+  // The same word again, for the next gap, was the second tap of two. Another word may follow at once.
+  const settling = useSettling(filled)
   if (!task) return <p className="sg-hint" lang="zh-Hant">這句太短，沒有字可以挖空。換下一句吧。</p>
   const open = task.hidden.slice(filled)
   const pick = (o: string) => {
     const i = open[0]
-    if (i === undefined) return
+    if (i === undefined || (settling && filled && o === tokens[task.hidden[filled - 1]!]!.text)) return
     if (tokens[i]!.text !== o) {
       cue('wrong')
       return setWrong(o)

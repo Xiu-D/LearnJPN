@@ -658,7 +658,9 @@ async function song(name, track, options) {
   await shot('fill')
   for (let i = 0; i < 6 && (await page.locator('.sg-gap').count()); i++) {
     const left = await page.locator('.sg-gap').count()
-    for (const b of await page.locator('.sg-picks button').all()) if ((await page.locator('.sg-gap').count()) === left) await b.click()
+    for (const b of await page.locator('.sg-picks button').all()) if ((await page.locator('.sg-gap').count()) === left) await b.dblclick()
+    check((await page.locator('.sg-gap').count()) === left - 1 && !(await page.locator('.sg-picks .wrong').count()), `${name}: a word tapped twice is also tried for the next gap`)
+    await rest(500)
   }
   check(!(await page.locator('.sg-gap').count()), `${name}: gaps can be filled`)
   await button('下一句').click()
