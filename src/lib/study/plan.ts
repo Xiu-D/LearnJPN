@@ -71,7 +71,8 @@ export function pace(study: Study, today: number, data: LevelData): Pace {
   const extra = Math.floor(done - due(today + 1))
   return {
     ...base,
-    share: Math.ceil(rate),
+    // A little over a whole number is not worth another step a day: the plan is worked out anew every day.
+    share: Math.max(toLearn ? 1 : 0, Math.ceil(rate - 0.15)),
     minutes: minutes(Math.min(rate, left)),
     days,
     learn: Math.max(0, end - today),
