@@ -7,7 +7,7 @@ import { setStudy, useStudy } from '../../lib/study/store'
 import type { Level, UnitPlan } from '../../lib/study/types'
 import { dayNumber } from '../../lib/srs'
 import { stagesDone, useStore, type State } from '../../lib/store'
-import { Icon, Sheet } from '../bits'
+import { Icon, Sheet, useSettling } from '../bits'
 import { Lantern } from '../shrine'
 import { Share, doStep } from './ExamSession'
 import { CLOTH, GoalForm } from './Goal'
@@ -43,6 +43,7 @@ function Book({ level, onOpen, mocks }: { level: Level; onOpen: (step: string) =
   const { study } = s
   const { data, failed, retry } = useLevel(level)
   const [sheet, setSheet] = useState<'goal' | UnitPlan | null>(null)
+  const settling = useSettling(null)
   const units = PLAN[level]
   const next = data && nextStep(study, data)
   const p = data && pace(study, dayNumber(), data)
@@ -54,7 +55,7 @@ function Book({ level, onOpen, mocks }: { level: Level; onOpen: (step: string) =
   })
   const stamped = pages.filter((x) => x.state === 'done').length
   return (
-    <div className="screen ex-home" style={paint(CLOTH[level])}>
+    <div className={`screen ex-home ${settling}`} style={paint(CLOTH[level])}>
       <header className="title">
         <h1>{level.toUpperCase()} 檢定</h1>
         <button className="round" aria-label="改級數或考試日" onClick={() => setSheet('goal')}>

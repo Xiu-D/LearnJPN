@@ -102,8 +102,11 @@ async function draw(page, p) {
   await page.mouse.up()
 }
 
+/** How the helpers below go on, and how they give an answer, the last tap of it. The job `hasty` does both in a hurry. */
+const CALM = { go: (button) => button.click(), answer: (button) => button.click() }
+
 /** Plays a lesson to its end; `wrongAt` answers that question wrongly once. */
-async function play(page, shot, wrongAt = -1) {
+async function play(page, shot, wrongAt = -1, hand = CALM) {
   const seen = new Set()
   let n = 0
   while (await page.locator('.exercise').count()) {
@@ -116,25 +119,25 @@ async function play(page, shot, wrongAt = -1) {
       await page.waitForTimeout(ex.t === 'meet' ? 2600 : ex.t === 'rule' ? 1500 : 250)
       await shot(kind)
     }
-    const press = (t) => page.locator('.exercise').getByRole('button', { name: t, exact: true }).click()
-    const key = (k) => page.locator(`.panel [data-key="${k}"]:not([disabled])`).first().click()
-    if (['meet', 'rule', 'word'].includes(ex.t)) await press('繼續')
+    const button = (t) => page.locator('.exercise').getByRole('button', { name: t, exact: true })
+    const key = (k) => page.locator(`.panel [data-key="${k}"]:not([disabled])`).first()
+    if (['meet', 'rule', 'word'].includes(ex.t)) await hand.go(button('繼續'))
     else if (ex.t === 'speak') {
       await page.beforeSpeak?.(ex)
       await page.locator('.exercise').getByRole('button', { name: /^(錄音|重錄)$/ }).click()
       await page.getByRole('button', { name: '停止' }).waitFor()
       await page.waitForTimeout(1300)
-      await press('停止')
+      await button('停止').click()
       await page.locator('.exercise').getByRole('button', { name: page.native ? '繼續' : '很像了' }).waitFor()
       if (page.native) await page.waitForTimeout(300), await shot(`said${ex.recall ? 'recall' : ''}`)
-      await press(page.native ? '繼續' : '很像了')
+      await hand.go(button(page.native ? '繼續' : '很像了'))
     } else if (ex.t === 'karuta') {
-      for (const c of ex.calls) await key(c)
-      await press('繼續')
+      for (const c of ex.calls) await key(c).click()
+      await hand.go(button('繼續'))
     } else {
       const wrong = n === wrongAt && ex.t === 'choice'
-      if (ex.t === 'choice') await key(wrong ? ex.options.find((o) => o !== ex.answer) : ex.answer)
-      if (ex.t === 'order') for (const c of ex.answer) await key(c)
+      if (ex.t === 'choice') await hand.answer(key(wrong ? ex.options.find((o) => o !== ex.answer) : ex.answer))
+      if (ex.t === 'order') for (const [i, c] of ex.answer.entries()) await (i + 1 < ex.answer.length ? key(c).click() : hand.answer(key(c)))
       if (ex.t === 'write') {
         // Unlike a click, a stroke does not wait until the new page takes touches.
         await page.locator('.exercise:not(.settling)').waitFor()
@@ -150,7 +153,7 @@ async function play(page, shot, wrongAt = -1) {
       const ok = await page.locator('.verdict-ok').count()
       check(wrong ? !ok : ok, `${now} judged ${ok ? 'right' : 'wrong'}`)
       if (wrong) await page.waitForTimeout(400), await shot('mistake')
-      await page.locator('.verdict .main').click({ timeout: 900 }).catch(() => {})
+      await hand.go(page.locator('.verdict .main'))
     }
     await page.waitForFunction((s) => document.querySelector('.finish') || document.querySelector('progress')?.getAttribute('value') !== s, step)
     if (++n > 60) throw new Error('lesson never ends')
@@ -160,7 +163,7 @@ async function play(page, shot, wrongAt = -1) {
 }
 
 /** Answers a list of questions of the everyday area; the first one wrongly. */
-async function rounds(page, shot, name) {
+async function rounds(page, shot, name, hand = CALM) {
   const seen = new Set()
   await page.locator('.exercise[data-step]').waitFor()
   for (let n = 0; await page.locator('.exercise[data-step]').count(); n++) {
@@ -177,16 +180,16 @@ async function rounds(page, shot, name) {
     }
     const [kind, answer, at] = await page.evaluate(() => [document.querySelector('.exercise').dataset.step, document.querySelector('.exercise').dataset.answer, document.querySelector('progress').value])
     if (!seen.has(kind)) seen.add(kind), await page.waitForTimeout(300), await shot(`${name}-${kind}`)
-    if (kind === 'meet') await ex.getByRole('button', { name: '記住了' }).click()
+    if (kind === 'meet') await hand.go(ex.getByRole('button', { name: '記住了' }))
     else {
       if (kind === 'keys') {
         for (const d of answer) await ex.getByRole('button', { name: d, exact: true }).click()
-        await ex.getByRole('button', { name: '就是這個價錢' }).click()
-      } else await ex.locator('.option').nth(seen.has('asked') ? Number(answer) : answer === '0' ? 1 : 0).click()
+        await hand.answer(ex.getByRole('button', { name: '就是這個價錢' }))
+      } else await hand.answer(ex.locator('.option').nth(seen.has('asked') ? Number(answer) : answer === '0' ? 1 : 0))
       await page.locator(kind === 'keys' || seen.has('asked') ? '.lf-ok' : '.lf-no').waitFor()
       if (!seen.has('asked') || (kind === 'keys' && n === 0)) await page.waitForTimeout(300), await shot(`${name}-answered`)
       seen.add('asked')
-      await page.locator('.lf-foot .main').click({ timeout: 1500 }).catch(() => {})
+      await hand.go(page.locator('.lf-foot .main'))
     }
     await page.waitForFunction((v) => document.querySelector('.finish') || document.querySelector('progress')?.value !== v, at)
   }
@@ -194,8 +197,30 @@ async function rounds(page, shot, name) {
   await page.waitForTimeout(500)
 }
 
+/** Answers the quiz of a song, the second question wrongly unless told not to. */
+async function quiz(page, shot, name, wrong = true, hand = CALM) {
+  const kinds = new Set()
+  await page.locator('[data-q]').waitFor()
+  for (let i = 0; await page.locator('[data-q]').count(); i++) {
+    const at = await page.locator('.sg-count').innerText()
+    const q = JSON.parse(await page.locator('[data-q]').getAttribute('data-q'))
+    if (!kinds.has(q.t)) kinds.add(q.t), await page.waitForTimeout(150), await shot(`quiz-${q.t}`)
+    const slip = wrong && i === 1 && q.t !== 'spell'
+    if (q.t === 'spell') for (const [n, c] of q.answer.entries()) {
+      const tile = page.locator(`.tiles [data-key="${c}"]:not([disabled])`).first()
+      await (n + 1 < q.answer.length ? tile.click() : hand.answer(tile))
+    }
+    else await hand.answer(slip ? page.locator(`.option:not([data-key="${q.word}"])`).first() : page.locator(`.option[data-key="${q.word}"]`))
+    await page.locator('.verdict').waitFor()
+    check((await page.locator('.verdict-ok').count()) === (slip ? 0 : 1), `${name}: ${JSON.stringify(q)} judged ${slip ? 'right' : 'wrong'}`)
+    if (slip) await page.waitForTimeout(400), await shot('quiz-mistake')
+    await hand.go(page.locator('.verdict .main'))
+    await page.waitForFunction((at) => document.querySelector('.sg-score') || document.querySelector('.sg-count')?.innerText !== at, at)
+  }
+}
+
 /** Answers a list of the exam area; the first question with options wrongly. */
-async function study(page, shot, name, wrong = true) {
+async function study(page, shot, name, wrong = true, hand = CALM) {
   const seen = new Set()
   let slip = wrong
   await page.locator('.exercise[data-ex]').waitFor()
@@ -205,20 +230,20 @@ async function study(page, shot, name, wrong = true) {
     const ex = JSON.parse(text)
     const kind = ex.t + (ex.ask ?? ex.item?.kind ?? '')
     if (!seen.has(kind)) seen.add(kind), await page.waitForTimeout(300), await shot(`${name}-${kind}`)
-    const key = (k) => page.locator(`.exercise [data-key="${k}"]:not([disabled])`).first().click()
-    const next = () => page.locator('.exercise').getByRole('button', { name: '繼續', exact: true }).click()
+    const key = (k) => page.locator(`.exercise [data-key="${k}"]:not([disabled])`).first()
+    const next = () => hand.go(page.locator('.exercise').getByRole('button', { name: '繼續', exact: true }))
     if (['meet', 'kanji', 'grammar'].includes(ex.t)) await next()
     else if (ex.t === 'pairs') {
-      for (const i of ex.pairs.keys()) await key(`jp-${i}`), await key(`zh-${i}`)
+      for (const i of ex.pairs.keys()) await key(`jp-${i}`).click(), await (i + 1 < ex.pairs.length ? key(`zh-${i}`).click() : hand.answer(key(`zh-${i}`)))
       await next()
     } else {
       if (ex.t === 'order') for (const i of ex.parts.keys()) {
         // Two pieces with the same text: either will do.
-        await key(i)
+        await (i + 1 < ex.parts.length ? key(i).click() : hand.answer(key(i)))
       }
       else {
         const right = ex.t === 'reading' ? ex.text.qs[ex.at].answer : ex.t === 'listening' ? ex.item.answer : ex.answer
-        await key(slip ? (right ? 0 : 1) : right)
+        await hand.answer(key(slip ? (right ? 0 : 1) : right))
       }
       await page.locator('.verdict').waitFor()
       const ok = await page.locator('.verdict-ok').count()
@@ -226,12 +251,94 @@ async function study(page, shot, name, wrong = true) {
       check(ok > 0 === meant, `${name}: ${text.slice(0, 200)} judged ${ok ? 'right' : 'wrong'}`)
       if (!seen.has(`${kind}!`)) seen.add(`${kind}!`), await page.waitForTimeout(350), await shot(`${name}-${kind}-${ok ? 'right' : 'wrong'}`)
       if (ex.t !== 'order') slip = false
-      await page.locator('.verdict .main').click({ timeout: 1000 }).catch(() => {})
+      await hand.go(page.locator('.verdict .main'))
     }
     await page.waitForFunction((v) => document.querySelector('.finish') || document.querySelector('progress')?.value !== v, at)
   }
   await page.locator('.finish').waitFor()
   await page.waitForTimeout(600)
+}
+
+/**
+ * Someone in a hurry, for the helpers above: 繼續 and answers are tapped twice, the second time without looking. These are
+ * touches at a place on the screen, which, unlike a click on a locator, do not wait until there is something to tap. The
+ * page's clock is set by hand between the two, so that a busy machine does not change what is tested.
+ */
+async function hurried(page, name) {
+  await page.clock.install()
+  const gaps = [0, 150, 350]
+  /** Where 繼續 was last time, and what the second tap would have hit: the next page, or 繼續 itself. */
+  let spot, aimed, waited, keys, turns = 0, answers = 0, pages = 0, buttons = 0, last = 0
+  const look = () => page.evaluate(() => {
+    const has = (s) => !!document.querySelector(s)
+    const bar = document.querySelector('progress')
+    const [at, of] = bar ? [bar.value + 1, bar.max] : (document.querySelector('.sg-count')?.textContent.split('/').map(Number) ?? [])
+    return { at: has('.finish') ? 'end' : (at ?? 'gone'), of, told: has('.verdict, .lf-ok, .lf-no, .ex-paired'), begun: has('.exercise :is(.right, .wrong, .used, .option[aria-pressed=true])') }
+  })
+  const stop = async () => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  const settled = async () => {
+    await page.clock.resume()
+    await page.waitForTimeout(100)
+    await page.waitForFunction(() => !document.querySelector('.settling'), null, { timeout: 3000 }).catch(() => check(false, `${name}: the page stays shut`))
+    return look()
+  }
+  const twice = async (first, second, gap) => {
+    await stop()
+    await page.touchscreen.tap(...first)
+    if (gap) await page.waitForTimeout(gap), await page.clock.runFor(gap)
+    await page.touchscreen.tap(...second)
+    return settled()
+  }
+  /** Its box, once it can be tapped and has stopped moving. */
+  const box = async (button) => (await button.click({ trial: true }), await button.boundingBox())
+  const middle = (b) => [b.x + b.width / 2, b.y + b.height / 2]
+  const on = (b, [x, y]) => x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height
+  return {
+    async go(button) {
+      const was = await look()
+      const then = was.at === was.of ? 'end' : was.at + 1
+      if (keys === 'answered') {
+        keys = 'done'
+        await page.keyboard.press('Enter')
+        return check((await settled()).at === then, `${name}: 繼續 does not have the focus, or Enter has to wait`)
+      }
+      if (!waited && (await page.locator('.verdict-ok, .lf-ok').count())) {
+        waited = true
+        await page.waitForTimeout(3000)
+        const { at, told } = await look()
+        if (at !== was.at || !told) return check(false, `${name}: goes on by itself after a right answer`)
+      }
+      const b = await box(button)
+      if (aimed && on(b, aimed)) buttons++
+      aimed = undefined
+      const place = middle(b)
+      if (was.told) spot = place
+      const gap = then === 'end' ? 150 : gaps[turns++ % 3]
+      const now = await twice(place, place, gap)
+      check(now.at === then && !now.told && !now.begun, `${name}: 繼續 tapped again after ${gap} ms: from ${JSON.stringify(was)} to ${JSON.stringify(now)}`)
+      if (await page.evaluate((p) => !!document.elementFromPoint(...p)?.closest('button:enabled'), place)) now.at === 'end' ? last++ : pages++
+    },
+    async answer(button) {
+      const b = await box(button)
+      const was = await look()
+      if (waited && !keys) {
+        // Without a touch, and with the clock stopped: keys need not wait.
+        keys = 'answered'
+        await stop()
+        await button.focus()
+        return page.keyboard.press('Enter')
+      }
+      aimed = spot ?? middle(b)
+      const gap = gaps[1 + (answers++ % 2)]
+      const now = await twice(on(b, aimed) ? aimed : middle(b), aimed, gap)
+      check(now.at === was.at && now.told, `${name}: an answer tapped again after ${gap} ms: from ${JSON.stringify(was)} to ${JSON.stringify(now)}`)
+    },
+    /** None of this says anything if there was nothing to hit; `end`: also where 繼續 was the last time. */
+    done(end) {
+      check(waited && keys === 'done' && pages && buttons && (last || !end), `${name}: not everything was tried: ${JSON.stringify({ waited, keys, pages, buttons, last })}`)
+      console.log(`  ${name}: ${turns} pages, ${answers} answers; something was there for ${pages} and ${buttons} of the second taps, and ${last} on the last page`)
+    },
+  }
 }
 
 async function exam(name, level, options) {
@@ -276,11 +383,14 @@ async function exam(name, level, options) {
   await shot('mock-cover')
   await page.getByRole('switch', { name: /計時/ }).uncheck()
   await button('開始作答').click()
+  /** A forced click, as on the hidden radio buttons, does not wait until what has just come up takes touches. */
+  const settled = () => page.waitForFunction(() => !document.querySelector('.settling'))
   const seen = new Set()
   let wrong = 2
   for (let n = 0; !(await page.locator('.mk-shares').count()); n++) {
     if (n > 200) throw new Error(`${name}: the mock exam never ends`)
     await page.locator('.mk-q, .mk-break').first().waitFor()
+    await settled()
     if (await page.locator('.mk-break').count()) {
       await shot(`mock-break-${seen.size}`)
       await page.locator('.mk-break .main').click()
@@ -293,7 +403,7 @@ async function exam(name, level, options) {
     for (const q of await page.locator('.mk-q').all()) {
       const right = Number(await q.getAttribute('data-answer'))
       await q.locator('input[type=radio]').nth(wrong-- > 0 ? (right ? 0 : 1) : right).check({ force: true })
-      if ((await q.locator('.mk-lay').count()) && !seen.has('laid')) seen.add('laid'), await q.locator('.mk-lay').click(), await q.locator('.mk-pieces button').first().click(), await page.waitForTimeout(150), await shot('mock-laid'), await q.locator('.mk-pieces button').first().click(), await q.locator('.mk-lay').click(), await q.locator('input[type=radio]').nth(right).check({ force: true })
+      if ((await q.locator('.mk-lay').count()) && !seen.has('laid')) seen.add('laid'), await q.locator('.mk-lay').click(), await q.locator('.mk-pieces button').first().click(), await page.waitForTimeout(150), await shot('mock-laid'), await q.locator('.mk-pieces button').first().click(), await q.locator('.mk-lay').click(), await settled(), await q.locator('input[type=radio]').nth(right).check({ force: true })
     }
     const on = page.getByRole('button', { name: /^(下一頁|下一題)$/ })
     if (await on.count()) {
@@ -519,21 +629,7 @@ async function song(name, track, options) {
 
   // The quiz, with one mistake.
   await step('quiz')
-  const kinds = new Set()
-  for (let i = 0; await page.locator('[data-q]').count(); i++) {
-    const at = await page.locator('.sg-count').innerText()
-    const q = JSON.parse(await page.locator('[data-q]').getAttribute('data-q'))
-    if (!kinds.has(q.t)) kinds.add(q.t), await rest(150), await shot(`quiz-${q.t}`)
-    const wrong = i === 1 && q.t !== 'spell'
-    if (q.t === 'spell') for (const c of q.answer) await page.locator(`.tiles [data-key="${c}"]:not([disabled])`).first().click()
-    else if (wrong) await page.locator(`.option:not([data-key="${q.word}"])`).first().click()
-    else await page.locator(`.option[data-key="${q.word}"]`).click()
-    await page.locator('.verdict').waitFor()
-    check((await page.locator('.verdict-ok').count()) === (wrong ? 0 : 1), `${name}: ${JSON.stringify(q)} judged ${wrong ? 'right' : 'wrong'}`)
-    if (wrong) await rest(400), await shot('quiz-mistake')
-    await button('繼續').click({ timeout: 900 }).catch(() => {})
-    await page.waitForFunction((at) => document.querySelector('.sg-score') || document.querySelector('.sg-count')?.innerText !== at, at)
-  }
+  await quiz(page, shot, name)
   await rest(1500)
   await shot('quiz-end')
   check((await saved()).quiz >= 90, `${name}: quiz saved`)
@@ -696,6 +792,28 @@ const jobs = {
     check((await play(page, shot)) === 15, 'review is 15 questions')
     await page.getByRole('button', { name: '完成' }).click()
     await ctx.close()
+  },
+  /** Nothing goes on by itself where 繼續 is shown, and a second tap never acts on what has just come up. */
+  async hasty() {
+    const quiet = async () => {}
+    const cards = Object.fromEntries([...'あいうえお'].flatMap((c) => ['read', 'listen'].map((k) => [`${c}:${k}`, { box: 1, due: 0 }])))
+    const players = {
+      // Ends with cards, whose 繼續 is elsewhere; a review ends with a question.
+      lesson: ['假名', ['開始認識'], (page, hand) => play(page, quiet, -1, hand)],
+      review: ['複習', ['.due .main'], (page, hand) => play(page, quiet, -1, hand)],
+      exam: ['檢定', ['[data-unit=n5-01]', '[data-step]'], (page, hand) => study(page, quiet, 'hasty', false, hand)],
+      life: ['生活', ['[data-shop=konbini]', '[data-part=words]'], (page, hand) => rounds(page, quiet, 'hasty', hand)],
+      song: ['歌曲', ['[data-song=lemon]', '[data-step=quiz]'], (page, hand) => quiz(page, quiet, 'hasty', false, hand)],
+    }
+    await Promise.all(Object.entries(players).map(async ([name, [tab, way, run]]) => {
+      const { ctx, page } = await open(`hasty-${name}`, {}, { study: { level: 'n5' }, ...(name === 'review' ? { cards } : {}) })
+      await page.locator('.tabs button', { hasText: tab }).click()
+      for (const what of way) await (/^[.[]/.test(what) ? page.locator(what) : page.getByRole('button', { name: what })).first().click()
+      const hand = await hurried(page, `hasty ${name}`)
+      await run(page, hand).then(() => hand.done(name === 'review'), (e) => problems.push(`hasty ${name}: ${e.message.split('\n').slice(0, 6).join(' ')}`))
+      check(await page.locator('.finish').count(), `hasty ${name}: the last page has been closed`)
+      await ctx.close()
+    }))
   },
   /** One shop's five parts, the numbers game, and the words again when they are due. */
   async life() {

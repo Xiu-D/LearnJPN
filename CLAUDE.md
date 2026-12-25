@@ -43,7 +43,8 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - At a low pitch and before a silence the voice sinks into a creak that learners hear as phlegm, though a speech recogniser does not mind it. `tools/build_voice.py` therefore cuts every clip from running speech, a little higher than the voice's own middle; `tools/check_audio.py` measures hoarseness.
 - The voices are VOICEVOX:WhiteCUL and, for the other person in dialogues, VOICEVOX:雀松朱司. Their terms require those credits wherever the clips are used: keep them in Settings and README.
 - Japanese lines break between words (`study/phrases.ts`), because Safari has no `word-break: auto-phrase`. Never put `text-wrap: pretty` or `balance` on text with readings: Safari then breaks lines far too early. Chromium shows neither; Ubuntu's `webkit2gtk-driver` does.
-- Two taps in quick succession: the second must not act on the page that has just appeared (`useSettling`).
+- Where 繼續 is shown after an answer only a tap goes on, never a timer: a finger on its way to the button would touch the next question.
+- Two taps in quick succession: the second must not act on what has just appeared, be it a page or the verdict (`useSettling`). `ONLY=hasty npm run e2e` tries both rules.
 - While the microphone is open nothing may be played: it would be taken for the learner.
 - `matchLine` (`study/life.ts`) praises a spoken sentence only when no number, no negation and no other word was changed; a part left out is fine.
 - An answer's effect is heard first and the word after it: call `cue` and `say` in the same tap and `src/lib/audio.ts` puts them in order.

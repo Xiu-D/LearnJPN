@@ -38,11 +38,11 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
   const [left, setLeft] = useState(THINK)
   const last = at + 1 === pages.length
   const [asking, setAsking] = useState(false)
-  const settling = useSettling(at)
   const next = () => (last ? onHandIn() : onChange({ ...run, page: at + 1 }))
   const nextRef = useRef(next)
   nextRef.current = next
   const stopped = held || away || asking
+  const settling = useSettling(`${at} ${stopped}`)
 
   useEffect(() => {
     if (stopped) return
@@ -96,7 +96,7 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
   const line = typeof now === 'number' ? script[now]! : null
   const what = now === 'part' ? '先看這一大題怎麼做' : now === 'think' ? '請作答' : line?.option !== undefined ? `正在播選項 ${line.option + 1}` : line?.jp === l.q ? '正在播問題' : '正在播放'
   return (
-    <main className="mk">
+    <main className={`mk ${settling}`}>
       <header className="mk-top">
         <button className="round round-clear" aria-label="離開" onClick={onLeave}>
           <Icon name="close" />
@@ -151,7 +151,7 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
           <Options name={item.key} options={l.options} chosen={chosen} onChoose={(i) => onChange(choose(run, item, i))} hide={aloud ? (i) => !mute.some((m) => script[m]!.option === i && script[m]!.jp === l.options[i]) : undefined} />
         </section>
       </div>
-      <footer className={`mk-foot mk-turn ${settling}`}>
+      <footer className="mk-foot mk-turn">
         {!run.timed && (
           <button className="second" onClick={() => (unlock(), setNow(0), setRound(round + 1))}>
             再聽一次

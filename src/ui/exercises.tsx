@@ -5,7 +5,7 @@ import type { Exercise } from '../lib/lesson'
 import { songsWithWord } from '../lib/songs'
 import { loudness, record, type MicError, type Recording } from '../lib/recorder'
 import { askToHear, canJudge, hear, type Grade } from '../lib/speech'
-import { Buddy, Icon, SayButton } from './bits'
+import { Buddy, Icon, SayButton, useSettling } from './bits'
 import { Fox } from './Fox'
 import { Burst } from './shrine'
 import { Blend, StrokeAnim, WritePad } from './Strokes'
@@ -404,6 +404,8 @@ export function Speak({ ex, onNext, onHeard }: Props<'speak'> & { /** The phone 
   const [open, setOpen] = useState(!ex.recall)
   const rec = useRef<Recording | null>(null)
   const alive = useRef(true)
+  // Stopping turns the button into one that records anew.
+  const settling = useSettling(phase)
   useSayOnce(ex.recall ? null : ex.word)
   useEffect(() => {
     alive.current = true
@@ -519,7 +521,7 @@ export function Speak({ ex, onNext, onHeard }: Props<'speak'> & { /** The phone 
                       : hint)}
           </p>
         </div>
-        <div className="row">
+        <div className={`row ${settling}`}>
           <button className={`second mic ${phase}`} disabled={phase === 'judging'} onClick={() => void toggle()}>
             <Icon name="mic" />
             {phase === 'recording' ? '停止' : mine ? '重錄' : '錄音'}

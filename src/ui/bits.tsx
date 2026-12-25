@@ -33,16 +33,28 @@ export const SayButton = ({ text, big }: { text: string; big?: boolean }) => (
   </button>
 )
 
-/** A bottom sheet on the browser's own dialog, so focus, Escape and VoiceOver behave. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** The browser's own dialog, so focus, Escape and VoiceOver behave. */
+export function useDialog() {
   const ref = useRef<HTMLDialogElement>(null)
+  const settling = useSettling(null)
   useEffect(() => {
     const d = ref.current!
     d.showModal()
-    return () => d.close()
+    return () => {
+      d.close()
+      // All that lay below it, the tabs too, is new to the finger that closed it.
+      document.body.classList.add('settling')
+      setTimeout(() => document.body.classList.remove('settling'), SETTLE)
+    }
   }, [])
+  return { ref, settling }
+}
+
+/** A bottom sheet. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { ref, settling } = useDialog()
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={`sheet ${settling}`} aria-label={title} onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet-in">
         <header>
           <h2>{title}</h2>
@@ -56,17 +68,22 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 
-/** How the last answer went, and how many were right in a row. */
 const NOTHING = Symbol()
-/** A class that keeps a new page from being touched for a moment: the second tap of two was meant for the page before. */
+const SETTLE = 450
+/**
+ * A class that keeps what has just appeared from being touched for a moment: the second tap of two was meant for what was
+ * there before. `at` names what is on the screen. It has to be the same value as long as that is the same page: a new
+ * object on every render would keep the page shut. Keys are not held up.
+ */
 export function useSettling(at: unknown) {
   const [seen, setSeen] = useState<unknown>(NOTHING)
   useEffect(() => {
-    const t = setTimeout(() => setSeen(at), 300)
+    const t = setTimeout(() => setSeen(at), SETTLE)
     return () => clearTimeout(t)
   }, [at])
   return Object.is(seen, at) ? '' : 'settling'
 }
+/** How the last answer went, and how many were right in a row. */
 export const Cheer = createContext<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
 
 /** The fox looks over the edge of the answers. One flame joins it for every right answer in a row, five at most. */

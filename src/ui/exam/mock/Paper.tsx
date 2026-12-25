@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NAMES, choose, pagesOf, place, starSlot, type Item, type Run, type Section } from '../../../lib/study/mock'
 import type { Question } from '../../../lib/study/types'
-import { Icon, Sheet } from '../../bits'
+import { Icon, Sheet, useSettling } from '../../bits'
 import { Ask, Bubbles, Jp, Zh } from './Jp'
 
 export interface SheetProps {
@@ -18,6 +18,8 @@ export function Paper({ section, run, onChange, onLeave, onHandIn }: SheetProps)
   const items = useMemo(() => pages.flatMap((p) => p.items), [pages])
   const [sheet, setSheet] = useState(false)
   const [asking, setAsking] = useState(false)
+  // Not on every page: these are leafed through.
+  const settling = useSettling(null)
   const at = Math.min(run.page, pages.length - 1)
   const page = pages[at]!
   const scroll = useRef<HTMLDivElement>(null)
@@ -37,7 +39,7 @@ export function Paper({ section, run, onChange, onLeave, onHandIn }: SheetProps)
   const flag = (key: string) => onChange({ ...run, flags: run.flags.includes(key) ? run.flags.filter((k) => k !== key) : [...run.flags, key] })
   const numbers = page.items.length > 1 ? `第 ${page.items[0]!.no} 到 ${page.items.at(-1)!.no} 題` : `第 ${page.items[0]!.no} 題`
   return (
-    <main className="mk">
+    <main className={`mk ${settling}`}>
       <header className="mk-top">
         <button className="round round-clear" aria-label="離開" onClick={onLeave}>
           <Icon name="close" />
@@ -192,6 +194,8 @@ function Star({ item, run, onChange }: { item: Item; run: Run; onChange: (run: R
   const q = item.q as Question
   const order = run.orders[item.key]
   const [laying, setLaying] = useState(order !== undefined)
+  // The answers slide under the finger that switched.
+  const settling = useSettling(laying)
   const chosen = run.answers[item.key]
   const star = starSlot(q.q)
   const lying = order ?? [0, 1, 2, 3].map((n) => (n === star && chosen !== undefined ? chosen : -1))
@@ -220,19 +224,21 @@ function Star({ item, run, onChange }: { item: Item; run: Run; onChange: (run: R
           }}
         />
       </p>
-      {laying ? (
-        <ul className="mk-pieces" aria-label="四塊句子">
-          {q.options.map((o, i) => (
-            <li key={i}>
-              <button aria-pressed={lying.includes(i)} onClick={() => onChange(place({ ...run, orders: { ...run.orders, [item.key]: lying } }, item, i))}>
-                <Jp text={o} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Options name={item.key} options={q.options} chosen={chosen} onChoose={(i) => onChange(choose(run, item, i))} />
-      )}
+      <div className={settling}>
+        {laying ? (
+          <ul className="mk-pieces" aria-label="四塊句子">
+            {q.options.map((o, i) => (
+              <li key={i}>
+                <button aria-pressed={lying.includes(i)} onClick={() => onChange(place({ ...run, orders: { ...run.orders, [item.key]: lying } }, item, i))}>
+                  <Jp text={o} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Options name={item.key} options={q.options} chosen={chosen} onChoose={(i) => onChange(choose(run, item, i))} />
+        )}
+      </div>
       <button className="quiet mk-lay" onClick={() => setLaying(!laying)}>
         {laying ? '直接選 ★ 的答案' : '把四塊排排看'}
       </button>

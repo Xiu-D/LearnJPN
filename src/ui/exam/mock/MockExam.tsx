@@ -4,7 +4,7 @@ import { loadMock } from '../../../lib/study/content'
 import { NAMES, handedIn, itemsOf, nextSection, printOf, runOf, saveRuns, scoreOf, sectionOf, setRun, startRun, tick, useMocks, type Run, type SectionId } from '../../../lib/study/mock'
 import { answeredStudy, finishMock, setStudy, useStudy } from '../../../lib/study/store'
 import type { Mock } from '../../../lib/study/types'
-import { Icon } from '../../bits'
+import { Icon, useSettling } from '../../bits'
 import { Ask } from './Jp'
 import { Listen } from './Listen'
 import { Paper } from './Paper'
@@ -61,6 +61,7 @@ function Exam({ id, mock, onClose }: { id: string; mock: Mock; onClose: () => vo
   const [late, setLate] = useState(false)
   const working = view === 'exam' && run !== undefined && !run.rest
   const section = run && sectionOf(mock, run.todo[run.at]!)
+  const settling = useSettling(run?.rest)
   const ticking = working && run.timed && section!.id !== 'listening' && !asking
 
   const handIn = (timeUp = false) => {
@@ -123,7 +124,7 @@ function Exam({ id, mock, onClose }: { id: string; mock: Mock; onClose: () => vo
   if (run.rest) {
     const before = sectionOf(mock, run.todo[run.at - 1]!)
     return (
-      <main className="mk">
+      <main className={`mk ${settling}`}>
         <Top onClose={onClose} />
         <div className="mk-break">
           <h1>{late ? '時間到，考卷收走了' : `${NAMES[before.id]}交卷了`}</h1>
@@ -165,6 +166,7 @@ function Cover({ id, mock, run, onClose, onStart, onResult }: { id: string; mock
   const [pick, setPick] = useState<SectionId | 'all'>('all')
   const [timed, setTimed] = useState(true)
   const [asking, setAsking] = useState(false)
+  const settling = useSettling(null)
   const { ruby } = useStudy()
   const all = mock.sections.reduce((n, s) => n + s.minutes, 0)
   const choice = (value: SectionId | 'all', name: string, about: string) => (
@@ -178,7 +180,7 @@ function Cover({ id, mock, run, onClose, onStart, onResult }: { id: string; mock
   )
   const now = run && sectionOf(mock, run.todo[run.at]!)
   return (
-    <main className="mk">
+    <main className={`mk ${settling}`}>
       <Top onClose={onClose} />
       <div className="mk-scroll">
         <div className="mk-front">

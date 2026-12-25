@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { sayLine } from '../../lib/audio'
 import { choicesOf, swapped, type LifeStep } from '../../lib/study/life'
 import { plain } from '../../lib/study/ruby'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Jp, LineButton, Room, RubySwitch, Zh, type SceneProps } from './bits'
 import { Rounds } from './Rounds'
 
@@ -16,6 +16,7 @@ export function Phrases({ scene, steps, onClose, onDone }: SceneProps & { steps:
   useEffect(() => {
     if (now) void sayLine(now.jp)
   }, [at, slot]) // eslint-disable-line react-hooks/exhaustive-deps
+  const settling = useSettling(at)
   if (!now) return <Rounds title="常用句" color={scene.color} steps={steps} onClose={onClose} onDone={onDone} />
   const go = (to: number) => (setAt(to), setSlot(0))
   const last = at === scene.phrases.length - 1
@@ -33,7 +34,7 @@ export function Phrases({ scene, steps, onClose, onDone }: SceneProps & { steps:
         </div>
         <LineButton text={now.jp} big />
       </div>
-      <div className="panel ledge">
+      <div className={`panel ledge ${settling}`}>
         {choices.length > 0 && (
           <>
             <p className="note">換一個字說說看</p>

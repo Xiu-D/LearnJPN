@@ -3,7 +3,7 @@ import { cue, say } from '../../lib/audio'
 import { shuffle } from '../../lib/lesson'
 import { titleTiles, type Track } from '../../lib/songs'
 import { songDone } from '../../lib/store'
-import { SayButton } from '../bits'
+import { SayButton, useSettling } from '../bits'
 import { Hang, Panel } from '../exercises'
 import { Burst } from '../shrine'
 import { Frame, useStreak } from './Player'
@@ -23,6 +23,7 @@ export function Title({ track, onBack }: { track: Track; onBack: () => void }) {
   const { cheer, react, calm } = useStreak()
   const building = at > parts.length
   const done = result === true
+  const settling = useSettling(`${at} ${done}`)
   const part = parts[at]
   const put = (i: number) => {
     if (result !== null || slots.includes(i)) return
@@ -37,7 +38,7 @@ export function Title({ track, onBack }: { track: Track; onBack: () => void }) {
   }
   const long = parts.reduce((n, p) => n + p.text.length, 0)
   return (
-    <Frame track={track} title="歌名拆解" onBack={onBack} cheer={cheer}>
+    <Frame track={track} title="歌名拆解" onBack={onBack} cheer={cheer} settling={settling}>
       <div className="stage">
         <Hang>
           <div className={`card sg-title-card ${result === null ? '' : 'swing'}`} style={{ '--n': long } as React.CSSProperties}>

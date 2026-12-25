@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { cue, unlock } from '../../lib/audio'
 import { PER_ROUND, numberSteps, priceOf, type LifeStep, type NumberSet } from '../../lib/study/life'
 import { finishStep, useStudy } from '../../lib/study/store'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Fox } from '../Fox'
 import { Flame } from '../shrine'
 import { lookOf } from './bits'
@@ -26,6 +26,7 @@ export function NumbersGame({ sets, onClose }: { sets: NumberSet[]; onClose: () 
   const [steps, setSteps] = useState<LifeStep[]>([])
   const [round, setRound] = useState(0)
   const [end, setEnd] = useState<{ percent: number; streak: number } | null>(null)
+  const settling = useSettling(`${!!game} ${!!end}`)
   const start = (g: Game) => {
     unlock()
     const list = numberSteps(g.sets, !!g.typed, Math.random)
@@ -58,7 +59,7 @@ export function NumbersGame({ sets, onClose }: { sets: NumberSet[]; onClose: () 
             </p>
           )}
         </div>
-        <div className="panel">
+        <div className={`panel ${settling}`}>
           <button className="main" onClick={() => start(game)}>
             再聽十題
           </button>
@@ -99,7 +100,7 @@ export function NumbersGame({ sets, onClose }: { sets: NumberSet[]; onClose: () 
     </li>
   )
   return (
-    <main className="screen lf lf-home" style={lookOf(COLOR)}>
+    <main className={`screen lf lf-home ${settling}`} style={lookOf(COLOR)}>
       <header className="lf-front">
         <button className="round lf-back" aria-label="回到街上" onClick={onClose}>
           <Icon name="back" />

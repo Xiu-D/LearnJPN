@@ -39,8 +39,6 @@ function about(ex: StudyEx, ok: boolean): { right?: string; zh?: string; why?: s
   const q = ex.t === 'reading' ? ex.text.qs[ex.at]! : ex.t === 'listening' ? ex.item : null
   return q ? { right: ok ? undefined : q.options[q.answer], why: q.why } : {}
 }
-/** Questions that leave nothing to read go on by themselves. */
-const quick = (ex: StudyEx) => ex.t === 'pick' && (ex.ask === 'mean' || ex.ask === 'heard')
 
 const focus = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true })
 
@@ -67,13 +65,11 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
   const run = useRef({ now: 0, best: 0, asked: 0, right: 0 })
   const [cheer, setCheer] = useState<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
   const [party, setParty] = useState({ size: 0, beat: 0 })
-  const timer = useRef(0)
   const { ruby } = useStudy()
   const step = steps[at]
   const result = (): Result => ({ percent: run.current.asked ? (run.current.right / run.current.asked) * 100 : 100, missed, best: run.current.best })
 
   const next = () => {
-    clearTimeout(timer.current)
     stopAll()
     setAnswer(null)
     setCheer((c) => ({ ...c, mood: 'still' }))
@@ -83,9 +79,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
     }
     setAt(at + 1)
   }
-  const settling = useSettling(at)
-  const nextRef = useRef(next)
-  nextRef.current = next
+  const settling = useSettling(`${at} ${answer !== null} ${leaving}`)
   const note = (m: Miss | null) => m && setMissed((all) => (all.some((x) => x.jp === m.jp) ? all : [...all, m]))
   const react = (ok: boolean, counts = true) => {
     const r = run.current
@@ -109,14 +103,11 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
       run.current.asked++
       if (ok) run.current.right++
     }
-    if (ok) {
-      if (quick(ex)) timer.current = window.setTimeout(() => nextRef.current(), 1700)
-      return
-    }
+    if (ok) return
     note(missOf(ex))
     if (!retry && !test) setSteps((s) => s.toSpliced(Math.min(s.length, at + 4), 0, { ex: askAgain(ex), retry: true }))
   }
-  useEffect(() => () => (clearTimeout(timer.current), stopAll()), [])
+  useEffect(() => stopAll, [])
 
   if (!step) {
     const r = result()
@@ -129,7 +120,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
     <main className="session lesson study" style={paint(field)}>
       <View />
       <header className="session-top beam">
-        <button className="round round-clear" aria-label="離開" onClick={() => (clearTimeout(timer.current), at ? setLeaving(true) : onClose())}>
+        <button className="round round-clear" aria-label="離開" onClick={() => (at ? setLeaving(true) : onClose())}>
           <Icon name="close" />
         </button>
         <progress max={steps.length} value={at} aria-label="進度" />
@@ -165,7 +156,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
         </div>
       </Cheer>
       {told && (
-        <footer className={`verdict ${answer ? 'verdict-ok' : ''} ${answer && (told.zh || told.why) ? 'ex-more' : ''}`} role="status">
+        <footer className={`verdict ${answer ? 'verdict-ok' : ''} ${answer && (told.zh || told.why) ? 'ex-more' : ''} ${settling}`} role="status">
           <div className="ex-told">
             <strong>
               {answer ? '答對了' : test || step.retry ? '記住這一題' : '沒關係，等一下再試一次'}

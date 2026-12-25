@@ -3,7 +3,7 @@ import { cue, sayLine } from '../../lib/audio'
 import type { StudyEx, StudyWord } from '../../lib/study/exam'
 import { answerVoice } from '../../lib/study/mock'
 import { plain, reading } from '../../lib/study/ruby'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Hang, Panel } from '../exercises'
 import { Burst } from '../shrine'
 import { Jp, SayLine, Zh } from './Jp'
@@ -34,8 +34,9 @@ const useKept = (done: boolean) => {
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 /** Lets a long word shrink to stay on one line; readings may be wider than the kanji below them. */
 const fit = (jp: string, inKana = false) => ({ '--letters': inKana ? reading(jp).length : Math.max(plain(jp).length, reading(jp).length * 0.55) }) as React.CSSProperties
+/** Waits for itself: after the last pair it comes up right under the finger. */
 const Next = ({ onClick }: { onClick: () => void }) => (
-  <button className="main" onClick={onClick}>
+  <button className={`main ${useSettling(null)}`} onClick={onClick}>
     繼續
   </button>
 )

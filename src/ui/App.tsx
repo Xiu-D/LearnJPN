@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { stopAll, unlock } from '../lib/audio'
 import { applyUpdate } from '../lib/update'
-import { Icon } from './bits'
+import { Icon, useSettling } from './bits'
 import { Exam } from './exam/Exam'
 import { ExamReview } from './exam/ExamReview'
 import { ExamSession } from './exam/ExamSession'
@@ -48,6 +48,7 @@ export function App() {
     if (p.list.length) setPlan(p)
   }
   const busy = plan !== null || page !== null
+  const settling = useSettling(`${busy} ${chart}`)
   // A new version waits until no lesson is running.
   useEffect(() => {
     if (!busy) applyUpdate()
@@ -72,7 +73,7 @@ export function App() {
     setPage({ t, id })
   }
   return (
-    <div className="app">
+    <div className={`app ${settling}`}>
       {tab === 'learn' && (chart ? <Chart start={start} onBack={() => setChart(false)} /> : <Learn start={start} picked={unit} setPicked={setUnit} onChart={() => setChart(true)} />)}
       {tab === 'exam' && (
         <Exam

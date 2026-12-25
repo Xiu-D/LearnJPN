@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { KANA, UNITS, STAGES, WORDS, type Stage, type Unit } from '../data/course'
+import { KANA, UNITS, STAGES, type Stage, type Unit } from '../data/course'
 import { cue, stopAll } from '../lib/audio'
 import { again, cardFor, colorsOf, type Exercise } from '../lib/lesson'
 import { answered, answeredKana, finish, getState, sawWord, stagesDone, tailsOf } from '../lib/store'
@@ -35,13 +35,11 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
   const run = useRef({ now: 0, best: 0 })
   const [cheer, setCheer] = useState<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
   const [party, setParty] = useState({ size: 0, beat: 0 })
-  const timer = useRef(0)
   const step = steps[at]
   const unit = plan.unit ?? UNITS[0]!
   const colors = (step && !plan.unit && colorsOf(step.ex)) || unit
 
   const next = () => {
-    clearTimeout(timer.current)
     stopAll()
     setAnswer(null)
     setCheer((c) => ({ ...c, mood: 'still' }))
@@ -75,17 +73,15 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
     if (!ok) {
       note(ex.t === 'write' ? ex.ch : ex.t === 'choice' ? ex.answer : ex.t === 'order' ? (ex.word ?? ex.answer.join('')) : '')
       if (!retry) setSteps((s) => s.toSpliced(Math.min(s.length, at + 4), 0, { ex: again(ex, Math.random), retry: true }))
-      // Words take longer to say than a single kana.
-    } else timer.current = window.setTimeout(() => nextRef.current(), WORDS.has(ex.t === 'order' ? (ex.word ?? '') : ex.t === 'choice' ? ex.answer : '') ? 2200 : 1100)
+    }
   }
-  const settling = useSettling(at)
-  const nextRef = useRef(next)
-  nextRef.current = next
+  // Also the verdict, whose button comes up under the finger, and the question again after the box about leaving.
+  const settling = useSettling(`${at} ${!!answer} ${leaving}`)
 
   useEffect(() => {
     if (step?.ex.t === 'word') sawWord(step.ex.word)
   }, [step])
-  useEffect(() => () => (clearTimeout(timer.current), stopAll()), [])
+  useEffect(() => stopAll, [])
 
   if (!step) return <Finish plan={plan} missed={missed} before={before.current} best={run.current.best} onClose={onClose} />
 
@@ -95,7 +91,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
     <main className="session lesson" style={{ '--field': colors.color, '--on': colors.on } as React.CSSProperties}>
       <View />
       <header className="session-top beam">
-        <button className="round round-clear" aria-label="離開" onClick={() => (clearTimeout(timer.current), at ? setLeaving(true) : onClose())}>
+        <button className="round round-clear" aria-label="離開" onClick={() => (at ? setLeaving(true) : onClose())}>
           <Icon name="close" />
         </button>
         <progress max={steps.length} value={at} aria-label="進度" />
@@ -115,7 +111,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
       </div>
       </Cheer>
       {answer && (
-        <footer className={`verdict ${answer.ok ? 'verdict-ok' : ''}`} role="status">
+        <footer className={`verdict ${answer.ok ? 'verdict-ok' : ''} ${settling}`} role="status">
           <p>
             <strong>{answer.ok ? '答對了' : '沒關係，等一下再試一次'}</strong>
             {answer.ok ? cheer.streak > 1 && <span className="streak">連對 {cheer.streak} 題</span> : <span className="kana">{answer.reveal}</span>}
@@ -176,6 +172,7 @@ const NTH = ['一', '二', '三', '四', '五', '六', '七', '八', '九']
 /** The lamp is carried to the gate and lit: always at dusk, when it shows best. */
 function Finish({ plan, missed, before, best, onClose }: { plan: Plan; missed: string[]; before: { done: number; tails: number }; best: number; onClose: () => void }) {
   const { unit, stage } = plan
+  const settling = useSettling(null)
   const s = getState()
   const now = unit ? stagesDone(s, unit) : 0
   const tails = tailsOf(s)
@@ -209,7 +206,7 @@ function Finish({ plan, missed, before, best, onClose }: { plan: Plan; missed: s
         {unit && stage !== undefined && <p>{unit.name}的{STAGES[stage]}完成了。{opened.length > 0 && `${opened.map((u) => u.name).join('、')}開放了。`}</p>}
         {tails > before.tails && <p className="finish-tail">小狐狸長出第{NTH[tails - 1]}條尾巴了</p>}
       </div>
-      <div className="panel">
+      <div className={`panel ${settling}`}>
         {best > 2 && (
           <p className="best">
             <Flame />

@@ -30,7 +30,6 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
   const [cheer, setCheer] = useState<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
   const [party, setParty] = useState({ size: 0, beat: 0 })
   const run = useRef({ now: 0, best: 0, right: 0, asked: 0 })
-  const timer = useRef(0)
   const { step, second } = turns[at]!
 
   /** The question whose sound could not be played, offline before it was ever heard: it is shown instead, and grades no card. */
@@ -41,10 +40,8 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
     if (step.t === 'meet') return void sayLine(step.word.jp)
     if (step.sound) void sayLine(step.sound.jp, step.sound.voice).then((ok) => ok || setMute(at))
   }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => clearTimeout(timer.current), [])
 
   const next = () => {
-    clearTimeout(timer.current)
     stopAll()
     if (at + 1 >= turns.length) {
       const { right, asked, best } = run.current
@@ -54,9 +51,7 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
     setCheer((c) => ({ ...c, mood: 'still' }))
     setAt(at + 1)
   }
-  const settling = useSettling(at)
-  const latest = useRef(next)
-  latest.current = next
+  const settling = useSettling(`${at} ${!!picked} ${leaving}`)
 
   const answer = (ok: boolean, what: number | string) => {
     if (picked || step.t === 'meet') return
@@ -73,12 +68,10 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
     const size = !ok ? 0 : r.now % 10 === 0 ? 3 : r.now % 5 === 0 ? 2 : r.now === 3 ? 1 : 0
     if (size) setParty((p) => ({ size, beat: p.beat + 1 }))
     if (!ok && retry && !second) setTurns((t) => t.toSpliced(Math.min(t.length, at + 4), 0, { step, second: true }))
-    const talks = step.t === 'ask' && (step.options.some((o) => o.why) || step.sign)
-    if (ok && !talks) timer.current = window.setTimeout(() => latest.current(), step.sound ? 1300 : 2200)
   }
 
   return (
-    <Room title={title} color={color} close="close" onClose={() => (clearTimeout(timer.current), at ? setLeaving(true) : onClose())} progress={{ at, of: turns.length }}>
+    <Room title={title} color={color} close="close" onClose={() => (at ? setLeaving(true) : onClose())} progress={{ at, of: turns.length }}>
       {party.size > 0 && <Party key={party.beat} size={party.size} />}
       <Cheer value={cheer}>
         {/* data-answer lets a test know what to tap. */}

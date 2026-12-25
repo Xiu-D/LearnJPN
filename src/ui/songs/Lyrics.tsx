@@ -4,7 +4,7 @@ import { canRead, furigana, gaps, givenMarks, lineSpan, mark, parseLyrics, piece
 import { MOST_TEXT, setNotes, useNotes } from '../../lib/songs-store'
 import { shuffle } from '../../lib/lesson'
 import { clock, type Track } from '../../lib/songs'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Bar, Nudge, Slow, SongMap, Status, VideoBox, useLoop, useVideo, type Playing } from './Player'
 import { lookOf } from './Sleeve'
 
@@ -20,6 +20,7 @@ export function Lyrics({ track, onBack }: { track: Track; onBack: () => void }) 
 function Paste({ track, text, onBack, onDone }: { track: Track; text: string; onBack: () => void; onDone: () => void }) {
   const [draft, setDraft] = useState(text)
   const [sure, setSure] = useState(false)
+  const settling = useSettling(sure)
   const [full, setFull] = useState(false)
   const lines = useMemo(() => parseLyrics(draft), [draft])
   const times = givenMarks(lines)
@@ -63,7 +64,7 @@ function Paste({ track, text, onBack, onDone }: { track: Track; text: string; on
         </button>
         {text &&
           (sure ? (
-            <div className="sg-two">
+            <div className={`sg-two ${settling}`}>
               <button className="second" onClick={() => setSure(false)}>
                 先不要
               </button>
@@ -113,6 +114,8 @@ function WithVideo({ track, lines, marks, onEdit, onBack }: { track: Track; line
 function Marking({ lines, marks, playing, onMark, onDone }: { lines: Line[]; marks: number[]; playing: Playing; onMark: (m: number[]) => void; onDone: () => void }) {
   const [at, setAt] = useState(marks.length)
   const line = lines[at]
+  // Not on every line: they can follow each other quickly.
+  const settling = useSettling(!line)
   const press = () => {
     if (!playing.moving) return
     cue('tap')
@@ -127,7 +130,7 @@ function Marking({ lines, marks, playing, onMark, onDone }: { lines: Line[]; mar
     setAt(at - 1)
   }
   return (
-    <section className="sg-deck">
+    <section className={`sg-deck ${settling}`}>
       <Status playing={playing} start="按影片的播放鍵，跟著標一遍。" trouble="影片能播了，才能標出每句的時間。">每句開頭按一下按鈕。</Status>
       <div className="sg-now" lang="ja">
         <small>{lines[at - 1]?.text ?? '　'}</small>
@@ -168,6 +171,7 @@ type Mode = (typeof MODES)[number][0]
 function Practice({ lines, tokens, marks, playing, at, setAt, onMark }: { lines: Line[]; tokens: Token[][]; marks: number[]; playing: Playing; at: number; setAt: (n: number) => void; onMark: () => void }) {
   const [mode, setMode] = useState<Mode>('read')
   const [loop, setLoop] = useLoop(playing)
+  const settling = useSettling(null)
   const n = Math.min(marks.length, lines.length)
   const now = tokens[at]
   const go = (i: number) => {
@@ -179,7 +183,7 @@ function Practice({ lines, tokens, marks, playing, at, setAt, onMark }: { lines:
     setLoop(loop ? null : lineSpan(marks, at))
   }
   return (
-    <section className="sg-deck sg-practice">
+    <section className={`sg-deck sg-practice ${settling}`}>
       <div className="sg-modes" role="group" aria-label="練習方式">
         {MODES.map(([id, name]) => (
           <button key={id} aria-pressed={id === mode} onClick={() => setMode(id)}>

@@ -5,7 +5,7 @@ import { PARTS, inkOn, lifeProgress, nextScene, partId, phraseSteps, replySteps,
 import { lifeDue, lifeReview } from '../../lib/study/review'
 import { finishStep, useStudy } from '../../lib/study/store'
 import type { Scene } from '../../lib/study/types'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Fox } from '../Fox'
 import { Lantern } from '../shrine'
 import { Jp, Waiting, Zh, lookOf, useScenes } from './bits'
@@ -92,6 +92,7 @@ function ScenePage({ scene, onClose }: { scene: Scene; onClose: () => void }) {
   const [part, setPart] = useState<Part | null>(null)
   const [steps, setSteps] = useState<LifeStep[]>([])
   const [done, setDone] = useState<{ part: Part; percent: number; fresh: boolean } | null>(null)
+  const settling = useSettling(part)
   const open = (p: Part) => {
     unlock()
     setDone(null)
@@ -115,7 +116,7 @@ function ScenePage({ scene, onClose }: { scene: Scene; onClose: () => void }) {
   if (part) return <Rounds key={part} title={PARTS.find(([p]) => p === part)![1]} color={scene.color} steps={steps} onClose={home} onDone={finish} />
   const { lit, next } = lifeProgress(study, scene)
   return (
-    <main className="screen lf lf-home" style={lookOf(scene.color)}>
+    <main className={`screen lf lf-home ${settling}`} style={lookOf(scene.color)}>
       <header className="lf-front">
         <button className="round lf-back" aria-label="回到街上" onClick={onClose}>
           <Icon name="back" />
@@ -159,6 +160,7 @@ const NTH = ['一', '二', '三', '四', '五']
 /** Evening in front of the shop, with one more lamp under the eave. */
 function Closing({ scene, part, percent, fresh, onHome, onOpen }: { scene: Scene; part: Part; percent: number; fresh: boolean; onHome: () => void; onOpen: (p: Part) => void }) {
   const { lit, count, next } = lifeProgress(useStudy(), scene)
+  const settling = useSettling(null)
   const name = (p: Part) => PARTS.find(([x]) => x === p)![1]
   return (
     <main className="session finish dusk lf lf-closing" style={lookOf(scene.color)}>
@@ -173,7 +175,7 @@ function Closing({ scene, part, percent, fresh, onHome, onOpen }: { scene: Scene
         {part !== 'talk' && <p>{percent === 100 ? '全部一次答對。' : `一次就答對 ${percent}%。`}</p>}
         {count === PARTS.length && fresh && <p>「{scene.title}」這間店你可以自己去了。</p>}
       </div>
-      <div className="panel">
+      <div className={`panel ${settling}`}>
         {part === 'signs' && (
           <ul className="lf-tips">
             {scene.tips.map((t) => (
@@ -201,6 +203,7 @@ export const LifeReview = ({ list: first, onClose }: { list: LifeStep[]; onClose
   const [list, setList] = useState(first)
   const [percent, setPercent] = useState<number | null>(null)
   const left = lifeDue(useStudy())
+  const settling = useSettling(percent)
   const more = async () => {
     const next = await lifeReview()
     if (next.length) setList(next), setPercent(null)
@@ -220,7 +223,7 @@ export const LifeReview = ({ list: first, onClose }: { list: LifeStep[]; onClose
           {left > 0 && `今天還有 ${left} 題。`}
         </p>
       </div>
-      <div className="panel">
+      <div className={`panel ${settling}`}>
         {left > 0 && (
           <button className="main" onClick={() => void more()}>
             繼續複習
