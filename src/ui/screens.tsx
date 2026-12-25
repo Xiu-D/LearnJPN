@@ -10,7 +10,7 @@ import { buildStudyReview, itemsOf, type StudyEx } from '../lib/study/exam'
 import { buildLifeReview, type LifeStep } from '../lib/study/life'
 import { forgetMocks } from '../lib/study/mock'
 import { dropCards } from '../lib/study/store'
-import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
+import { fromBackup, getState, nextUnit, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox } from './Fox'
 import { Mountain, showGate } from './Mountain'
@@ -392,7 +392,7 @@ function Settings({ onClose }: { onClose: () => void }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
   const restore = async (file: File | undefined) => {
-    const data = file && parse(await file.text())
+    const data = file && fromBackup(await file.text(), getState())
     if (data) setState(data)
     if (file) setNote(data ? '進度已經還原。' : '這個檔案不是這個 App 的備份。')
   }

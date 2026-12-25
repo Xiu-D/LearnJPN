@@ -25,6 +25,8 @@ export function examDays(today: number, n = 2): string[] {
 
 /** Without an exam day: a pace that gets through a level in about half a year. */
 const EASY = 2
+/** A little over a whole number of steps is not worth another one a day. */
+const SLACK = 0.15
 /** Review and the odd listening that come on top of the day's steps. */
 const REVIEW_MINUTES = 5
 
@@ -67,12 +69,12 @@ export function pace(study: Study, today: number, data: LevelData): Pace {
   const rate = toLearn / Math.max(1, end > today ? end - today : days)
   const start = before(since)
   const due = (day: number) => start + (steps.length - start) * Math.min(1, (day - since) / Math.max(1, end - since))
-  const late = Math.floor(due(today) - done)
+  // Whoever did each day's share is never behind, though it was rounded down a little.
+  const late = Math.floor(due(today) - done - SLACK * (today - since))
   const extra = Math.floor(done - due(today + 1))
   return {
     ...base,
-    // A little over a whole number is not worth another step a day: the plan is worked out anew every day.
-    share: Math.max(toLearn ? 1 : 0, Math.ceil(rate - 0.15)),
+    share: Math.max(toLearn ? 1 : 0, Math.ceil(rate - SLACK)),
     minutes: minutes(Math.min(rate, left)),
     days,
     learn: Math.max(0, end - today),

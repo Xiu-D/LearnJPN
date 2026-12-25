@@ -3,7 +3,7 @@ import { KANA, UNITS, STAGES, WORDS, type Stage, type Unit } from '../data/cours
 import { cue, stopAll } from '../lib/audio'
 import { again, cardFor, colorsOf, type Exercise } from '../lib/lesson'
 import { answered, answeredKana, finish, getState, sawWord, stagesDone, tailsOf } from '../lib/store'
-import { Cheer, Icon } from './bits'
+import { Cheer, Icon, useSettling } from './bits'
 import { Fox, type Mood } from './Fox'
 import { Flame, FlameShape, GateShape, HUNG_BIG, Lantern, View } from './shrine'
 import { Choice, Karuta, Meet, Order, Rule, Speak, WordCard, Write } from './exercises'
@@ -78,6 +78,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
       // Words take longer to say than a single kana.
     } else timer.current = window.setTimeout(() => nextRef.current(), WORDS.has(ex.t === 'order' ? (ex.word ?? '') : ex.t === 'choice' ? ex.answer : '') ? 2200 : 1100)
   }
+  const settling = useSettling(at)
   const nextRef = useRef(next)
   nextRef.current = next
 
@@ -102,7 +103,7 @@ export function Session({ plan, onClose }: { plan: Plan; onClose: () => void }) 
       {party.size > 0 && <Party key={party.beat} size={party.size} />}
       <Cheer value={cheer}>
       {/* data-ex lets tools/e2e.mjs know the right answer. */}
-      <div className="exercise" key={at} data-ex={JSON.stringify(ex)}>
+      <div className={`exercise ${settling}`} key={at} data-ex={JSON.stringify(ex)}>
         {ex.t === 'meet' && <Meet ex={ex} {...props} />}
         {ex.t === 'rule' && <Rule ex={ex} {...props} />}
         {ex.t === 'word' && <WordCard ex={ex} {...props} />}

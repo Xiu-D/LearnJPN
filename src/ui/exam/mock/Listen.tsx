@@ -2,17 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { load, phoneVoice, sayLine, stopAll, unlock } from '../../../lib/audio'
 import { NAMES, choose, pagesOf, scriptOf, type Spoken } from '../../../lib/study/mock'
 import { reading, sayId } from '../../../lib/study/ruby'
-import { Icon } from '../../bits'
-import { Jp, Zh } from './Jp'
+import { Icon, useSettling } from '../../bits'
+import { Ask, Jp, Zh } from './Jp'
 import { Options, type SheetProps } from './Paper'
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 /** Seconds to answer once everything has been said. */
 const THINK = 10
 
-/** Says one line. False when nothing can have been heard: no clip, no voice on the phone, or no sound at all. */
-async function heard({ jp, voice }: Spoken) {
+/** Says one line, unless the question is `over` by the time its clip is there. False when nothing can have been heard: no clip, no voice on the phone, or no sound at all. */
+async function heard({ jp, voice }: Spoken, over: () => boolean) {
   const clip = await Promise.race([load(`say/${sayId(jp, voice)}.mp3`).then(() => true, () => false), wait(4000).then(() => false)])
+  if (over()) return true
   if (!clip && !phoneVoice()) return false
   const length = [...reading(jp)].length
   const from = performance.now()
@@ -20,7 +21,7 @@ async function heard({ jp, voice }: Spoken) {
   return performance.now() - from > Math.min(1200, length * 60)
 }
 
-/** Plays question after question by itself. A line without sound is shown instead, for as long as it takes to read. */
+/** One question, then the next by itself: a new one is a new Listen. A line without sound is shown instead, for as long as it takes to read. */
 export function Listen({ section, run, onChange, onLeave, onHandIn, held }: SheetProps & { held: boolean }) {
   const pages = useMemo(() => pagesOf(section), [section])
   const at = Math.min(run.page, pages.length - 1)
@@ -36,10 +37,12 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
   const [mute, setMute] = useState<number[]>([])
   const [left, setLeft] = useState(THINK)
   const last = at + 1 === pages.length
+  const [asking, setAsking] = useState(false)
+  const settling = useSettling(at)
   const next = () => (last ? onHandIn() : onChange({ ...run, page: at + 1 }))
   const nextRef = useRef(next)
   nextRef.current = next
-  const stopped = held || away
+  const stopped = held || away || asking
 
   useEffect(() => {
     if (stopped) return
@@ -54,7 +57,7 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
       for (const [i, line] of script.entries()) {
         if (off) return
         setNow(i)
-        if (!(await heard(line)) && !off) {
+        if (!(await heard(line, () => off)) && !off) {
           setMute((m) => [...m, i])
           await wait(700 + [...reading(line.jp)].length * 130)
         }
@@ -69,10 +72,6 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
       stopAll()
     }
   }, [at, round, stopped, script, page.first])
-  useEffect(() => {
-    // The next question is always new, however often this one was heard.
-    setRound(0)
-  }, [at])
   useEffect(() => {
     if (now !== 'think' || !run.timed || stopped) return
     if (left === 0) return nextRef.current()
@@ -152,16 +151,21 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
           <Options name={item.key} options={l.options} chosen={chosen} onChoose={(i) => onChange(choose(run, item, i))} hide={aloud ? (i) => !mute.some((m) => script[m]!.option === i && script[m]!.jp === l.options[i]) : undefined} />
         </section>
       </div>
-      <footer className="mk-foot mk-turn">
+      <footer className={`mk-foot mk-turn ${settling}`}>
         {!run.timed && (
           <button className="second" onClick={() => (unlock(), setNow(0), setRound(round + 1))}>
             再聽一次
           </button>
         )}
-        <button className={last ? 'main' : 'second'} disabled={run.timed && now !== 'think'} onClick={next}>
+        <button className={last ? 'main' : 'second'} disabled={run.timed && now !== 'think'} onClick={() => (last && chosen === undefined && !run.timed ? setAsking(true) : next())}>
           {last ? '交卷' : '下一題'}
         </button>
       </footer>
+      {asking && (
+        <Ask title="這一題還沒選答案" stay="回去選" go="就這樣交卷" onStay={() => (unlock(), setAsking(false))} onGo={onHandIn}>
+          <p>答錯不扣分，不會的也猜一個。交卷後，這一節就不能再改了。</p>
+        </Ask>
+      )}
       {away && !held && (
         <dialog
           className="mk-ask"

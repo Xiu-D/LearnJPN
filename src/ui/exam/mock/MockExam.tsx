@@ -150,7 +150,7 @@ function Exam({ id, mock, onClose }: { id: string; mock: Mock; onClose: () => vo
   const shared = { section: section!, run, onChange: change, onLeave: () => setAsking(true), onHandIn: () => handIn() }
   return (
     <>
-      {section!.id === 'listening' ? <Listen key={section!.id} {...shared} held={asking} /> : <Paper key={section!.id} {...shared} />}
+      {section!.id === 'listening' ? <Listen key={`${section!.id} ${run.page}`} {...shared} held={asking} /> : <Paper key={section!.id} {...shared} />}
       {asking && (
         <Ask title="要先離開嗎？" stay="繼續作答" go="離開，下次再繼續" danger={false} onStay={() => (unlock(), setAsking(false))} onGo={onClose}>
           <p>答案{run.timed && section!.id !== 'listening' ? '和剩下的時間' : ''}會留著，下次從這裡繼續。</p>

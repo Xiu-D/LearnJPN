@@ -185,6 +185,14 @@ const SYNONYMS = [
   '連絡する 知らせる',
   '見る 見物する',
   'あげる やる',
+  'ええ うん はい',
+  '用事 用',
+  'しっかり なるべく できるだけ',
+  '嫌 嫌い',
+  '祈る 願う',
+  'チェックする 確認する',
+  '少々 しばらく',
+  'すごい ひどい 素晴らしい',
 ].map((g) => new Set(g.split(' ')))
 const synonymsOf = memo((w) => SYNONYMS.filter((g) => g.has(w)))
 const synonyms = (a: string, b: string) => synonymsOf(a).some((g) => g.has(b))
@@ -242,6 +250,7 @@ export function misread(kana: string, kanji: string): string[] {
 }
 
 const PIECE = /\{([^|}]+)\|([^}]+)\}/
+const PIECES = new RegExp(PIECE, 'g')
 export const hasKanji = (s: Jp) => /[\u3400-\u9fff々]/.test(plain(s))
 /** First written part of a word, its reading, and whether kana follow. */
 const first = memo((s: Jp) => {
@@ -249,10 +258,13 @@ const first = memo((s: Jp) => {
   return { text, kana, tail: !s.endsWith(all) }
 })
 
-/** Readings for the kanji in `s`, wrong but likely. What follows the kanji stays the same. `others` begins with the nearest. */
-function readings(s: Jp, others: Jp[], n: number, rng: Rng): string[] {
-  const { text, kana, tail } = first(s)
-  const put = (r: string) => reading(s.replace(PIECE, r))
+/** Readings for the kanji in `s`, wrong but likely: for the part with `ch`, or the first. What follows the kanji stays the same. `others` begins with the nearest. */
+function readings(s: Jp, others: Jp[], n: number, rng: Rng, ch = ''): string[] {
+  const asked = [...s.matchAll(PIECES)].find((m) => m[1]!.includes(ch))
+  if (!asked) return []
+  const [all, text, kana] = asked as unknown as [string, string, string]
+  const tail = !s.endsWith(all)
+  const put = (r: string) => reading(s.slice(0, asked.index) + r + s.slice(asked.index + all.length))
   const slips = shuffle(misread(kana, text), rng).map(put)
   const rank = (o: ReturnType<typeof first>) => Math.abs(o.kana.length - kana.length) + (o.tail === tail ? 0 : 3)
   const rest = others.map(first).filter((o) => o.kana && o.text !== text).sort((a, b) => rank(a) - rank(b)).map((o) => put(o.kana))
@@ -288,6 +300,7 @@ function stem(w: StudyWord, s: Stem): Jp | null {
   if (pos === '動2') return body + { te: 'て', ta: 'た', i: '', a: '', ba: 'れ', o: 'よ' }[s]
   const at = U.indexOf(last)
   if (at < 0) return null
+  if (s === 'i' && /(くださ|いらっしゃ|なさ|おっしゃ|ござ)る$/.test(jp)) return body + 'い'
   if (s !== 'te' && s !== 'ta') return s === 'a' && jp === 'ある' ? null : body + ENDS[s][at]
   const te = /(\{行\|い\}|^い)く$/.test(jp) ? 'って' : TE[last]!
   return body + (s === 'te' ? te : te.replace('て', 'た').replace('で', 'だ'))
@@ -307,7 +320,8 @@ export function inForm(form: Jp, w: StudyWord, others: StudyWord[]): Jp[] | null
     const rest = form.slice(w.jp.length - 1)
     return others.filter((o) => o.pos === 'い形' && (rest === 'い' || !o.jp.endsWith('いい'))).map((o) => o.jp.slice(0, -1) + rest)
   }
-  if (w.pos === 'い形' || !form.startsWith(w.jp)) return null
+  // Only 別 takes の, 複雑 and 残念 take な.
+  if (w.pos === 'い形' || !form.startsWith(w.jp) || (w.pos === 'な形' && form.slice(w.jp.length).startsWith('の'))) return null
   return others.filter((o) => o.pos === w.pos).map((o) => o.jp + form.slice(w.jp.length))
 }
 
@@ -337,7 +351,9 @@ export function askWord(ask: Exclude<Ask, 'form'>, w: StudyWord, item: string | 
   }
   if (!hasKanji(first(target).text)) return null
   const more = [...others, ...shuffle(pool, rng).slice(0, 60).map((p) => p.word)].map((o) => o.jp)
-  const shown = { ...base, q: sentence, after: after ? `${after}　${plain(w.jp)}：${w.zh}` : w.zh }
+  // 歌 in {歌|うた}を{歌|うた}う: the reading above the other one would tell.
+  const twice = [...plain(target)].some((c) => hasKanji(c) && plain(sentence.replace(/\[[^\]]*\]/, '')).includes(c))
+  const shown = { ...base, q: twice ? `[${target}]` : sentence, after: after ? `${after}　${plain(w.jp)}：${w.zh}` : w.zh }
   const c = ask === 'yomi' ? choose(reading(target), readings(target, more, 3, rng), rng) : choose(plain(target), spellings(target, more, 3), rng)
   return c && { ...shown, ...c }
 }
@@ -364,7 +380,7 @@ export function askKanji(ask: 'yomi' | 'hyoki', k: ExamKanji, data: LevelData, r
   const others = shuffle(all.filter((x) => x.kanji !== k), rng).sort((a, b) => Number(b.unit === unit) - Number(a.unit === unit))
   const base = { t: 'pick' as const, ask, card: studyCard(kanjiItem(data.level, k), 'read'), sound: jp, miss: [jp, zh] as Example, q: `[${jp}]` }
   if (ask === 'yomi') {
-    const c = choose(reading(jp), readings(jp, others.flatMap((o) => o.kanji.words.map(([x]) => x)), 3, rng), rng)
+    const c = choose(reading(jp), readings(jp, others.flatMap((o) => o.kanji.words.map(([x]) => x)), 3, rng, k.ch), rng)
     return c ? [{ ...base, ...c, after: `${plain(jp)}：${zh}` }] : []
   }
   // The form used in Taiwan is the mistake a reader of Chinese makes.

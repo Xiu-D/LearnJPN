@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cue, sayLine, stopAll } from '../../lib/audio'
 import { askAgain, cardOf, missOf, type Miss, type StudyEx } from '../../lib/study/exam'
 import { answeredStudy, setStudy, useStudy } from '../../lib/study/store'
-import { Cheer, Icon } from '../bits'
+import { Cheer, Icon, useSettling } from '../bits'
 import { Fox, type Mood } from '../Fox'
 import { Party } from '../Session'
 import { Flame, View } from '../shrine'
@@ -83,6 +83,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
     }
     setAt(at + 1)
   }
+  const settling = useSettling(at)
   const nextRef = useRef(next)
   nextRef.current = next
   const note = (m: Miss | null) => m && setMissed((all) => (all.some((x) => x.jp === m.jp) ? all : [...all, m]))
@@ -141,7 +142,7 @@ export function StudySession({ title, list, onClose, field = FIELD, test, onDone
       {party.size > 0 && <Party key={party.beat} size={party.size} />}
       <Cheer value={cheer}>
         {/* data-ex tells a browser test the right answer. */}
-        <div className="exercise" key={at} data-ex={JSON.stringify(ex)}>
+        <div className={`exercise ${settling}`} key={at} data-ex={JSON.stringify(ex)}>
           {ex.t === 'meet' && <Meet ex={ex} {...props} />}
           {ex.t === 'pick' && <Pick ex={ex} {...props} />}
           {ex.t === 'pairs' && (
@@ -220,6 +221,7 @@ interface EndingProps {
 
 /** The last page of a session. */
 export function Ending({ title, note, result, field, art, children, on, onClose }: EndingProps) {
+  const settling = useSettling(null)
   return (
     <main className="session finish dusk study" style={paint(field)}>
       <View gates={false} />
@@ -234,7 +236,7 @@ export function Ending({ title, note, result, field, art, children, on, onClose 
         <h1>{title}</h1>
         {note && <p>{note}</p>}
       </div>
-      <div className="panel">
+      <div className={`panel ${settling}`}>
         {children}
         {result.best > 2 && (
           <p className="best">

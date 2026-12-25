@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS, PLAN, grammarItem, loadLevel, wordItem, type LevelData } from '../src/lib/study/content'
-import { askAgain, askWord, buildStep, buildStudyReview, cardOf, clash, inForm, levelSteps, misread, near, nextStep, passUnit, poolOf, skillsOf, split, stepsOf, type StudyEx, type StudyWord } from '../src/lib/study/exam'
+import { askAgain, askKanji, askWord, buildStep, buildStudyReview, cardOf, clash, inForm, levelSteps, misread, near, nextStep, passUnit, poolOf, skillsOf, split, stepsOf, type StudyEx, type StudyWord } from '../src/lib/study/exam'
 import { dateOf, dayOf, examDays, pace } from '../src/lib/study/plan'
-import { plain, reading } from '../src/lib/study/ruby'
+import { plain, reading, unmark } from '../src/lib/study/ruby'
 import { freshStudy, parseStudy, type Study } from '../src/lib/study/state'
 
 /** Repeatable chance. */
@@ -55,6 +55,24 @@ describe('questions', () => {
         expect(e.options[e.answer]).toBeDefined()
         if (e.ask === 'yomi') expect(e.options.every((o) => !/[\u4e00-\u9fff]/.test(o)), e.q).toBe(true)
       }
+  })
+  it('ask about the kanji that is being taught', () => {
+    for (const level of LEVELS)
+      for (const list of Object.values(data[level].kanji))
+        for (const k of list)
+          for (let i = 0; i < 3; i++)
+            for (const q of askKanji('yomi', k, data[level], chance(i + 7))) {
+              const whole = [...unmark(q.q).matchAll(/\{([^|}]+)\|([^}]+)\}|[^{}]/g)]
+              const at = whole.findIndex((m) => m[1]?.includes(k.ch))
+              const kana = (list: typeof whole) => list.map((m) => m[2] ?? m[0]).join('')
+              for (const o of q.options) expect(o.startsWith(kana(whole.slice(0, at))) && o.endsWith(kana(whole.slice(at + 1))), `${k.ch} ${q.q} ${o}`).toBe(true)
+            }
+  })
+  it('use forms that exist', () => {
+    const n4 = data.n4
+    const polite = ['くださる', 'いらっしゃる', 'なさる', 'おっしゃる'].map((w) => word(w, n4))
+    expect(inForm('{読|よ}みました', { jp: '{読|よ}む', zh: '', pos: '動1' }, polite)).toEqual(['くださいました', 'いらっしゃいました', 'なさいました', 'おっしゃいました'])
+    expect(inForm('{別|べつ}の', word('別', n4), [word('複雑', n4)])).toBeNull()
   })
   it('never offer a word that means or sounds the same', () => {
     const pool = poolOf(n5)
@@ -160,6 +178,17 @@ describe('plan', () => {
     expect(late.share).toBeGreaterThanOrEqual(pace(study(), today, n5).share)
     // A plan made today asks for nothing from before.
     expect(pace(study({ since: today + 30 }), today + 30, n5).ahead).toBe(0)
+  })
+  it('never blames someone who does each day what it asks', () => {
+    for (const days of [30, 100, 190, 270, 287, 303, 400]) {
+      const s = study({ exam: dateOf(today + days) })
+      for (let day = today; day < today + days; day++) {
+        const open = steps.filter((id) => !(id in s.done)).slice(0, pace(s, day, n5).share)
+        for (const id of open) (s.done[id] = 100), (s.when[id] = day)
+        expect(pace(s, day, n5).ahead, `${days} days, day ${day - today}`).toBeGreaterThanOrEqual(0)
+      }
+      expect(pace(s, today + days, n5).left).toBe(0)
+    }
   })
   it('ends in mock exams, and works without a day', () => {
     expect(pace(study(), dayOf('2027-06-20'), n5)).toMatchObject({ phase: 'mock', learn: 0 })

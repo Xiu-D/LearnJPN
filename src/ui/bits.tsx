@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { say } from '../lib/audio'
 import { Fox, type Mood } from './Fox'
 import { Flame } from './shrine'
@@ -57,6 +57,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 
 /** How the last answer went, and how many were right in a row. */
+const NOTHING = Symbol()
+/** A class that keeps a new page from being touched for a moment: the second tap of two was meant for the page before. */
+export function useSettling(at: unknown) {
+  const [seen, setSeen] = useState<unknown>(NOTHING)
+  useEffect(() => {
+    const t = setTimeout(() => setSeen(at), 300)
+    return () => clearTimeout(t)
+  }, [at])
+  return Object.is(seen, at) ? '' : 'settling'
+}
 export const Cheer = createContext<{ mood: Mood; streak: number; beat: number }>({ mood: 'still', streak: 0, beat: 0 })
 
 /** The fox looks over the edge of the answers. One flame joins it for every right answer in a row, five at most. */

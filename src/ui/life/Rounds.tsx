@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cue, sayLine, stopAll } from '../../lib/audio'
 import type { Ask, LifeStep, Option } from '../../lib/study/life'
 import { answeredStudy } from '../../lib/study/store'
-import { Buddy, Cheer, Icon } from '../bits'
+import { Buddy, Cheer, Icon, useSettling } from '../bits'
 import type { Mood } from '../Fox'
 import { Burst } from '../shrine'
 import { Party } from '../Session'
@@ -54,6 +54,7 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
     setCheer((c) => ({ ...c, mood: 'still' }))
     setAt(at + 1)
   }
+  const settling = useSettling(at)
   const latest = useRef(next)
   latest.current = next
 
@@ -81,7 +82,7 @@ export function Rounds({ title, color, steps, onClose, onDone, retry = true }: P
       {party.size > 0 && <Party key={party.beat} size={party.size} />}
       <Cheer value={cheer}>
         {/* data-answer lets a test know what to tap. */}
-        <div className="exercise" key={at} data-step={step.t} data-answer={step.t === 'ask' ? step.answer : step.t === 'keys' ? step.show.replace(/\D/g, '') : undefined}>
+        <div className={`exercise ${settling}`} key={at} data-step={step.t} data-answer={step.t === 'ask' ? step.answer : step.t === 'keys' ? step.show.replace(/\D/g, '') : undefined}>
           {step.t === 'meet' && <Meet word={step.word} onNext={next} />}
           {step.t === 'ask' && <Question ask={step} mute={mute === at} picked={picked} onPick={(i) => answer(i === step.answer, i)} />}
           {step.t === 'keys' && <Keypad step={step} mute={mute === at} picked={picked} onEnter={(n) => answer(n === step.show.replace(/\D/g, ''), n)} />}

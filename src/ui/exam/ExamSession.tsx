@@ -18,7 +18,7 @@ export const doStep = (s: Step) => VERB[s.kind](s.title)
 
 /** Plays one step of the exam course, by its id, and then offers the next. */
 export function ExamSession({ id, onClose }: { id: string; onClose: () => void }) {
-  const [now, setNow] = useState(id)
+  const [{ now, turn }, setNow] = useState({ now: id, turn: 0 })
   const { data, failed, retry } = useLevel(now.slice(0, 2) as Level)
   if (!data)
     return (
@@ -36,7 +36,7 @@ export function ExamSession({ id, onClose }: { id: string; onClose: () => void }
         )}
       </main>
     )
-  return <Play key={now} id={now} data={data} onNext={setNow} onClose={onClose} />
+  return <Play key={turn} id={now} data={data} onNext={(id) => setNow({ now: id, turn: turn + 1 })} onClose={onClose} />
 }
 
 function Play({ id, data, onNext, onClose }: { id: string; data: LevelData; onNext: (id: string) => void; onClose: () => void }) {
@@ -50,13 +50,13 @@ function Play({ id, data, onNext, onClose }: { id: string; data: LevelData; onNe
   const passed = (r: Result) => r.percent >= PASS
   const onDone = (r: Result) => (check ? passed(r) && setStudy((s) => passUnit(s, step.unit, r.percent, data)) : finishStep(id, r.percent))
   const ending = (r: Result) => {
-    const next = nextStep(study, data)
     const p = pace(study, dayNumber(), data)
     const percent = Math.round(r.percent)
     const stamped = check && passed(r)
     const failed = check && !stamped
-    // After a failed check the unit's own steps are the way on.
-    const on = next && next.id !== id ? { name: `接著${doStep(next)}`, go: () => onNext(next.id) } : undefined
+    // After a failed check the unit's own steps are the way on, or once they are done the check itself.
+    const next = failed ? levelSteps(data).find((s) => s.unit === step.unit && !(s.id in study.done)) : nextStep(study, data)
+    const on = next && (failed || next.id !== id) ? { name: next.id === id ? '再考一次' : `接著${doStep(next)}`, go: () => onNext(next.id) } : undefined
     return (
       <Ending
         title={stamped ? `蓋到「${plan.title}」的章了` : failed ? '這次還沒蓋到章' : `${step.kind === 'grammar' ? '這項文法' : step.title.replace(/\d$/, '$& ')}完成`}

@@ -91,7 +91,7 @@ function Book({ level, onOpen, mocks }: { level: Level; onOpen: (step: string) =
         </div>
         {p && p.phase !== 'past' && (
           <div className="ex-today">
-            {p.left > 0 && <Share done={p.today} share={p.share} />}
+            {p.left > 0 && p.days !== 0 && <Share done={p.today} share={p.share} />}
             <p className="soft">{standing(p)}</p>
           </div>
         )}

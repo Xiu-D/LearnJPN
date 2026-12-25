@@ -6,7 +6,7 @@ import { matchLine, talkId, type LineGrade } from '../../lib/study/life'
 import { plain, reading } from '../../lib/study/ruby'
 import { finishStep, useStudy } from '../../lib/study/store'
 import type { Scene } from '../../lib/study/types'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Fox } from '../Fox'
 import { Lantern } from '../shrine'
 import { Jp, Room, RubySwitch, Zh, moodOf, useAlive, type SceneProps } from './bits'
@@ -167,6 +167,7 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
     return () => void (here = false)
   }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => rec.current?.stop(), [])
+  const settling = useSettling(at)
   const next = () => {
     stopAll()
     setShown(false)
@@ -265,7 +266,7 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
           {!line && <li className="lf-told">這段對話演完了。</li>}
         </ul>
       </div>
-      <div className="panel ledge">
+      <div className={`panel ledge ${settling}`}>
         {told && yours && (
           <div className="heard">
             {canHear && <Fox face mood={moodOf(grade)} />}

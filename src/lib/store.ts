@@ -65,6 +65,13 @@ export function parse(text: string | null): State | null {
   }
 }
 
+/** What a backup file brings back. One from before there were songs or the exam area says nothing about those: they stay as they are. */
+export function fromBackup(text: string, now: State): State | null {
+  const file = parse(text)
+  const raw = file && (JSON.parse(text) as Partial<State>)
+  return file && { ...file, ...(raw!.songs ? {} : { songs: now.songs }), ...(raw!.study ? {} : { study: now.study }) }
+}
+
 function read() {
   try {
     return localStorage.getItem(KEY)

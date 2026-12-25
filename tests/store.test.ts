@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { loudness } from '../src/lib/recorder'
-import { isOpen, nextUnit, parse, tailsOf, type State } from '../src/lib/store'
+import { fromBackup, isOpen, nextUnit, parse, tailsOf, type State } from '../src/lib/store'
 import { UNITS } from '../src/data/course'
+import { freshStudy } from '../src/lib/study/state'
 
 describe('saved data', () => {
   it('survives a round trip and drops damaged parts', () => {
@@ -23,6 +24,12 @@ describe('saved data', () => {
     const s = parse(JSON.stringify({ v: 1, songs: { lemon: { title: true, last: 3.4, best: -2, quiz: 900 }, idol: 7, ao: { title: 'yes', best: null } } }))!
     expect(s.songs).toEqual({ lemon: { title: true, last: 3, best: 0, quiz: 100 }, ao: { title: false, last: 0, best: 0, quiz: 0 } })
     expect(parse('{"v":1,"songs":[1,2]}')!.songs).toEqual({})
+  })
+  it('restores an old backup without losing what it does not know about', () => {
+    const now = { ...parse('{"v":1}')!, done: { 'h-a': 3 }, songs: { lemon: { title: true, last: 1, best: 1, quiz: 0 } }, study: { ...freshStudy(), level: 'n4' as const } }
+    expect(fromBackup('{"v":1,"done":{"h-ka":1}}', now)).toMatchObject({ done: { 'h-ka': 1 }, songs: now.songs, study: now.study })
+    expect(fromBackup(JSON.stringify(parse('{"v":1}')), now)).toMatchObject({ done: {}, songs: {}, study: { level: null } })
+    expect(fromBackup('[]', now)).toBeNull()
   })
   it('refuses foreign files', () => {
     for (const t of [null, '', '{', '[]', '{"v":2}', 'null']) expect(parse(t)).toBeNull()
