@@ -9,7 +9,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,mp3,png}'], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2,mp3,png}'],
+        // Thousands of sentences: each is kept from the first time it is heard, instead of all of them from the start.
+        globIgnores: ['**/audio/say/**'],
+        runtimeCaching: [{ urlPattern: /\/audio\/say\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'say-1', cacheableResponse: { statuses: [200] } } }],
+        maximumFileSizeToCacheInBytes: 4_000_000,
+      },
       manifest: {
         name: '小狐狸日文',
         short_name: '小狐狸日文',
