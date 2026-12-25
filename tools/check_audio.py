@@ -67,17 +67,17 @@ def held(x):
     return db, int(np.argmax(db > -6)), len(db) - int(np.argmax(db[::-1] > -15))
 
 
-def cycles(x):
+def cycles(x, lowest=150, highest=450, window=0.04):
     """The voice in steps of 5 ms: its pitch in Hz, 0 where there is none, and how much clean tone there is over noise, in dB.
     After Boersma (1993): how alike each cycle is to the next. pyworld's trackers lose this voice on some clean kana."""
-    n = SR // 25
+    n = int(window * SR)
     x = np.pad(x - x.mean(), n // 2)
     parts = np.lib.stride_tricks.sliding_window_view(x, n)[: len(x) - n : SR // 200]
-    window = np.hanning(n)
-    own = np.fft.irfft(np.abs(np.fft.rfft(window, 2 * n)) ** 2)[: n // 2]
-    r = np.fft.irfft(np.abs(np.fft.rfft((parts - parts.mean(axis=1, keepdims=True)) * window, 2 * n)) ** 2)[:, : n // 2] / own
-    # From 150 to 450 Hz. Two cycles are as alike as one, so shorter is better when it is close.
-    low, high = SR // 450, SR // 150
+    shape = np.hanning(n)
+    own = np.fft.irfft(np.abs(np.fft.rfft(shape, 2 * n)) ** 2)[: n // 2]
+    r = np.fft.irfft(np.abs(np.fft.rfft((parts - parts.mean(axis=1, keepdims=True)) * shape, 2 * n)) ** 2)[:, : n // 2] / own
+    # Two cycles are as alike as one, so shorter is better when it is close.
+    low, high = SR // highest, SR // lowest
     r = r[:, low:high] / np.maximum(r[:, :1], 1e-9)
     at = np.argmax(r - 0.03 * np.log2(np.arange(low, high) / low), axis=1)
     alike = np.clip(r[np.arange(len(r)), at], 1e-3, 0.9999)

@@ -71,7 +71,7 @@ VOWEL |= {"ヤ": "ア", "ユ": "ウ", "ヨ": "オ", "ャ": "ア", "ュ": "ウ", 
 
 
 def ask(path, body=None, **params):
-    url = f"{ENGINE}/{path}?{urllib.parse.urlencode(params | {'speaker': VOICE})}"
+    url = f"{ENGINE}/{path}?{urllib.parse.urlencode({'speaker': VOICE} | params)}"
     data = b"" if body is None else json.dumps(body).encode()
     with urllib.request.urlopen(urllib.request.Request(url, data, {"Content-Type": "application/json"}, method="POST")) as r:
         return r.read()
@@ -194,8 +194,8 @@ def in_sentence(sound, parts=2, seconds=0.38, pitch=PITCH, touching=False):
 
 # ---------------------------------------------------------------- how it sounds
 
-def synthesize(query):
-    with wave.open(io.BytesIO(ask("synthesis", query | {"outputSamplingRate": SR, "outputStereo": False}, enable_interrogative_upspeak="false"))) as w:
+def synthesize(query, speaker=VOICE):
+    with wave.open(io.BytesIO(ask("synthesis", query | {"outputSamplingRate": SR, "outputStereo": False}, enable_interrogative_upspeak="false", speaker=speaker))) as w:
         return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
 
 
@@ -291,10 +291,10 @@ def tidy(x, before=0.035, after=0.09):
     return x * min(1, PEAK / np.abs(x).max())
 
 
-def encode(x, path):
+def encode(x, path, rate="64k"):
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", "64k", "-map_metadata", "-1", str(path)],
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", rate, "-map_metadata", "-1", str(path)],
         input=(np.clip(x, -1, 1) * 32767).astype("<i2").tobytes(), check=True)
 
 
