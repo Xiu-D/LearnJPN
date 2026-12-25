@@ -110,6 +110,7 @@
 }
 .ex-ruby rt {
   font-size: 0.6em;
+  color: inherit;
 }
 .ex-ruby[aria-pressed='false'] rt {
   visibility: hidden;
