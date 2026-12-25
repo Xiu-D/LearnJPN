@@ -84,7 +84,7 @@ async function open(name, options = {}, state, init, arg) {
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
-    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .lf-scroll *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .lf-scroll *, .mk-scroll *, .ex-leaf *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
     check(!cut.length, `${name}/${n}: off screen: ${cut}`)
     if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` })
   }

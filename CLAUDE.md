@@ -1,6 +1,6 @@
 # 小狐狸日文
 
-Teaches Japanese kana to Traditional Chinese readers, as an iPhone app (Capacitor shell in `ios/`) and as an installable web page, from the same code. React, TypeScript, Vite; no server. UI copy is Traditional Chinese (Taiwan).
+Teaches Japanese to Traditional Chinese readers, from kana to JLPT N4 and everyday talk, as an iPhone app (Capacitor shell in `ios/`) and as an installable web page, from the same code. React, TypeScript, Vite; no server. UI copy is Traditional Chinese (Taiwan).
 
 ## Commands
 
@@ -12,6 +12,8 @@ Teaches Japanese kana to Traditional Chinese readers, as an iPhone app (Capacito
 
 - `content/*.json` is the single source for kana, words and songs. Both the app and the Python tools read it.
 - `src/data/course.ts` turns content into units, one per row and script. A unit is `plain`, `voiced` (か with dots: が, or a circle: ぱ) or `blend` (きゃ: one kana, two letters). `src/lib/lesson.ts` turns a unit and stage, or the due cards, into a list of exercises; `src/ui/Session.tsx` plays that list and records answers.
+- 檢定 (exam) and 生活 (everyday) have their own content and code: `content/exam/plan.json` (24 units a level), `content/exam/<n5|n4>/` (words, kanji, grammar, practice, mock exams; files are found by the start of their name), `content/life/` (24 scenes, `numbers.json`). Shapes in `src/lib/study/types.ts`, loaded late by `study/content.ts`; exercises come from `study/exam.ts`, `mock.ts`, `life.ts`; screens in `src/ui/exam/`, `src/ui/life/`. Their progress is `State.study`; an exam under way is kept apart (`learnjpn-mock`).
+- Japanese in that content is written `{漢字|かな}`, `[ ]` marks the part being taught (`study/ruby.ts`). A clip is named after a hash of voice, reading and text (`sayId`), so changing either changes the file.
 - `src/lib/speech.ts` and `ios/App/App/SpeechCheck.swift` are the two halves of speech recognition. Apart from that, the video player and kanji readings, everything runs unchanged in Safari and in the app.
 - Songs: `content/tracks.json` holds the catalogue, `src/ui/songs/` the screens, `src/lib/songs.ts` what they ask. `src/lib/video.ts` plays the official video through YouTube's player: an iframe on the web, `ios/App/App/VideoPlayer.swift` in the app. `src/lib/songs-lyrics.ts` handles lyrics the learner pastes, with kanji readings from `ios/App/App/ReadingPlugin.swift`.
 - Nobody has checked timings for the songs, so none are shipped: the learner's own taps are the timings. Taps and lyrics are kept apart from progress (`src/lib/songs-store.ts`) and are not in the backup file.
@@ -24,6 +26,7 @@ Teaches Japanese kana to Traditional Chinese readers, as an iPhone app (Capacito
 |---|---|
 | a word or kana | `tools/voicevox.sh <folder>` in another terminal, `python tools/build_voice.py`, `python tools/check_audio.py`, then fonts; a new letter also needs `tools/build_strokes.py` |
 | a song in `tracks.json` | `node tools/check_videos.mjs` (needs YouTube; also runs in the simulator job), then as for a word |
+| `content/exam`, `content/life` | `node tools/check_study.mjs [part of a file name]`, then `python tools/build_lines.py`, `python tools/check_lines.py` with the voice engine running, then fonts |
 | a sound effect | `python tools/build_sfx.py`, then `python tools/check_audio.py` |
 | any visible text | `python tools/build_fonts.py <folder>`; each tool's docstring says where its input comes from |
 
@@ -38,9 +41,11 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - Recognition hints are all words of the row, never only the expected one.
 - File names in `public/` stay plain ASCII: signing tools on Windows can fail on others.
 - At a low pitch and before a silence the voice sinks into a creak that learners hear as phlegm, though a speech recogniser does not mind it. `tools/build_voice.py` therefore cuts every clip from running speech, a little higher than the voice's own middle; `tools/check_audio.py` measures hoarseness.
-- The voice is VOICEVOX:WhiteCUL. Its terms require that credit wherever the clips are used: keep it in Settings and README.
+- The voices are VOICEVOX:WhiteCUL and, for the other person in dialogues, VOICEVOX:雀松朱司. Their terms require those credits wherever the clips are used: keep them in Settings and README.
 - An answer's effect is heard first and the word after it: call `cue` and `say` in the same tap and `src/lib/audio.ts` puts them in order.
 - iOS audio: `audioSession` must go back to `playback` after recording, or sound comes from the earpiece.
+- JLPT: there is no official word or grammar list, and nothing may be taken from past papers or official samples. Every question is our own; have someone who did not write a question answer it blind before it ships.
+- A word is taught at one level only. Readings in braces are what the voice says: 何が is なに, 何で (why) is なん.
 - **Copyright.** The repository is public. Never put audio, video, cover art or lyric lines (original, romanised or translated) of a song in it, and never download from YouTube. Allowed: title, artist, year, link to the official video, single words and two- or three-word phrases that occur in the song, and our own explanations. A test caps the length of entries.
 - YouTube's rules for its player: visible, at least 200 by 200 px, nothing drawn over it, its controls and logo untouched, paused in the background.
 - YouTube refuses cloud machines ("Sign in to confirm you're not a bot", reported as error 150), so CI can show that the player loads, never that a song plays. Check playback on a phone.

@@ -19,7 +19,7 @@ export default defineConfig({
       manifest: {
         name: '小狐狸日文',
         short_name: '小狐狸日文',
-        description: '用動畫歌、手寫和歌留多學會日文五十音。',
+        description: '從五十音學到 JLPT N4：手寫、對話、模擬考和動畫歌。',
         lang: 'zh-Hant-TW',
         start_url: './',
         scope: './',

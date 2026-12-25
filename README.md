@@ -1,6 +1,8 @@
 # 小狐狸日文
 
-用動畫歌、手寫、歌留多和語音辨識學日文假名的 iPhone App，五十音、濁音、拗音都有。除了歌曲的影片，離線都能用。同一份程式也能當網頁版，加到主畫面使用。
+從五十音學到 JLPT N4 的 iPhone App，用動畫歌、手寫、歌留多、對話和語音辨識。除了歌曲的影片，離線都能用（網頁版的例句要聽過一次才會留在手機裡）。同一份程式也能當網頁版，加到主畫面使用。
+
+## 假名
 
 每一行假名是山路上的一座鳥居，有三個階段，每完成一個，小狐狸就點亮一盞燈。每亮滿五座鳥居，小狐狸多長一條尾巴，全部學完是九條：
 
@@ -9,6 +11,19 @@
 3. **活用**：單字、拼字排列、看圖選擇、跟著說、看圖說單字（iPhone App 會告訴你它聽成什麼）
 
 平假名的清音學完後，濁音和片假名會一起開放，先學哪個都可以。學過的假名會在 1、2、4、8、16、32 天後回來複習。
+
+## 檢定
+
+N5 和 N4 各一本御朱印帳。選好考試日，它會把剩下的份量排進每一天，也看得出進度超前還是落後。
+
+- 每級 24 個單元，每學完一個蓋一個章：單字、漢字、文法、讀解、聽解。已經會的單元可以直接考單元測驗，答對八成就蓋章
+- 每級兩回模擬考，題型、題數和時間照正式考試，可以只考一節，考完估算分數並指出最該補的地方
+
+日本語能力試驗沒有公布單字和文法的範圍，這裡依一般公認的程度挑選。題目都是自己出的，和主辦單位無關。
+
+## 生活
+
+神社山腳下的商店街，24 個情境各是一家店：打招呼、便利商店、拉麵店、搭電車、飯店、看醫生、聯絡朋友、上班等。每家店有單字、能換字的常用句、換你開口的對話、聽完選一句回答，還有看懂標示。另外有聽價錢、時間、日期的數字練習。
 
 ## 歌曲
 
@@ -50,7 +65,7 @@ node tools/check_videos.mjs   # 問 YouTube：每首歌的影片還在嗎、能�
 ## 素材授權
 
 - 筆順：KanjiVG © Ulrich Apel，CC BY-SA 3.0。`src/data/strokes.gen.json` 由它改作，採相同授權。
-- 發音：VOICEVOX:WhiteCUL、VOICEVOX:雀松朱司（對話中的另一個人）。`public/audio/kana`、`public/audio/words` 和 `public/audio/say` 由 [VOICEVOX](https://voicevox.hiroshiba.jp) 合成，拿去別處用時也要標示這個名稱，並遵守 [WhiteCUL 的規約](https://www.whitecul.com/guideline)和 [雀松朱司 的規約](https://www.virvoxproject.com/voicevoxの利用規約)。
+- 發音：VOICEVOX:WhiteCUL、VOICEVOX:雀松朱司（對話裡的另一個人）。`public/audio/kana`、`public/audio/words` 和 `public/audio/say` 由 [VOICEVOX](https://voicevox.hiroshiba.jp) 合成，拿去別處用時也要標示這兩個名稱，並遵守 [WhiteCUL](https://www.whitecul.com/guideline) 和[雀松朱司](https://www.virvoxproject.com/voicevoxの利用規約)的規約。
 - 音效：`tools/build_sfx.py` 自製。
 - 字型：Huninn、Klee One，SIL Open Font License 1.1。
 - 歌曲：錄音、影片和歌詞的權利屬於各自的權利人，這裡都沒有收錄。歌曲頁的圖案是自己畫的，不是原本的封面。
