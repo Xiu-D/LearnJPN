@@ -1,7 +1,7 @@
 import XCTest
 
-/// Fingers on the glass, which nothing inside the page can imitate. Safari enlarges the page when the second tap of two hits
-/// nothing that can be tapped, as it does while a new page is settling. Here nothing may change the size of the page.
+/// Fingers on the glass, which nothing inside the page can imitate. Safari enlarges the page when two quick taps hit something
+/// that is no button, such as the card with the letter. Here nothing may change the size of the page.
 final class TouchTest: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "io.github.xiud.learnjpn")
     var page: XCUIElement { app.webViews.firstMatch }

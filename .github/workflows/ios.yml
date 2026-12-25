@@ -68,27 +68,3 @@ jobs:
         with:
           name: simulator
           path: build/simulator
-  # For one run only: does the test notice the version that could be enlarged?
-  before:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: git checkout d18f9fc -- index.html src/styles.css
-      - run: npx vite build --logLevel error && npx cap sync ios
-      - run: |
-          sed -i '' '/^# The same app with the self-test/,$d' tools/ios_simulator.sh
-          tools/ios_simulator.sh build/simulator
-      - if: always()
-        run: |
-          for f in build/simulator/touch*.png build/simulator/app-15.png; do
-            sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out small.jpg >/dev/null
-            base64 -b 160 -i small.jpg | sed "s/^/JPG $(basename "$f" .png) /"
-          done
