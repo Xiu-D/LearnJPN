@@ -27,7 +27,7 @@ export type Grade = { grade: 'clear' | 'close' | 'none' } | { grade: 'other'; te
 export async function hear(word: Word, hints: Word[], samples: Float32Array, rate: number): Promise<Grade> {
   return match(word, await guesses(hints, samples, rate))
 }
-export const guesses = (hints: Word[], samples: Float32Array, rate: number) => native.hear({ wav: base64(wav(samples, rate)), words: hints.map((w) => w.jp) }).then((r) => r.heard)
+export const guesses = (hints: Pick<Word, 'jp'>[], samples: Float32Array, rate: number) => native.hear({ wav: base64(wav(samples, rate)), words: hints.map((w) => w.jp) }).then((r) => r.heard)
 
 const VOWELS: Record<string, string> = { あ: 'あかさたなはまやらわがざだばぱぁゃゎ', い: 'いきしちにひみりぎじぢびぴぃ', う: 'うくすつぬふむゆるぐずづぶぷぅゅ', え: 'えけせてねへめれげぜでべぺぇ', お: 'おこそとのほもよろをごぞどぼぽぉょ' }
 const vowelOf = (c = '') => Object.keys(VOWELS).find((v) => VOWELS[v]!.includes(c) && c) ?? ''

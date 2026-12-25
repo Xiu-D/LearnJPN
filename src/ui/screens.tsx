@@ -1,10 +1,12 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { STAGES, UNITS, WORDS, kanaIn, kanaOf, unitOf, type Kana, type Kind, type Script, type Stage, type Unit } from '../data/course'
-import { cue, phoneVoice, say } from '../lib/audio'
+import { cue, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
+import { loadScenes } from '../lib/study/content'
+import { buildLifeReview, type LifeStep } from '../lib/study/life'
 import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox } from './Fox'
@@ -251,18 +253,25 @@ function Detail({ ch, onClose, start }: { ch: string; onClose: () => void; start
   )
 }
 
-export function Review({ start }: { start: Start }) {
+export function Review({ start, onLife }: { start: Start; onLife: (list: LifeStep[]) => void }) {
   const s = useStore()
   const today = dayNumber()
-  const due = dueCards(s.cards, today).length
-  const any = Object.keys(s.cards).length > 0
+  const cards = [...Object.values(s.cards), ...Object.values(s.study.cards)]
+  const count = (kind: string) => Object.entries(s.study.cards).filter(([id, c]) => id.startsWith(kind) && c.due <= today).length
+  const due = cards.filter((c) => c.due <= today).length
+  const any = cards.length > 0
   const week = Array.from({ length: 7 }, (_, i) => ({ day: today - 6 + i, n: s.days[today - 6 + i] ?? 0 }))
   const most = Math.max(1, ...week.map((d) => d.n))
   const [open, setOpen] = useState(6)
   const name = (d: number) => (d === today ? '今天' : `週${'四五六日一二三'[d % 7]}`)
-  const later = Object.values(s.cards).map((c) => c.due).filter((d) => d > today)
+  const later = cards.map((c) => c.due).filter((d) => d > today)
   const nextIn = later.length ? Math.min(...later) - today : 0
   const go = (extra: boolean) => start({ title: extra ? '加強練習' : '今天的複習', list: buildReview(s.cards, today, Math.random, extra) })
+  const piles = [
+    { id: 'learn', name: '假名', n: dueCards(s.cards, today).length, go: () => go(false) },
+    { id: 'life', name: '生活', n: count('life|'), go: async () => onLife(buildLifeReview(s.study.cards, today, await loadScenes('all'))) },
+  ] as const
+  const first = piles.find((p) => p.n > 0)
   return (
     <div className="screen">
       <header className="title">
@@ -282,21 +291,39 @@ export function Review({ start }: { start: Start }) {
                 <small>題</small>
               </strong>
             </p>
-            <button className="main" onClick={() => go(false)}>
-              {due > REVIEW_SIZE ? `先做 ${REVIEW_SIZE} 題` : '開始複習'}
-            </button>
+            {first && (
+              <button className="main" onClick={() => (unlock(), void first.go())}>
+                {first.n < due ? `先複習${first.name}` : due > REVIEW_SIZE ? `先做 ${REVIEW_SIZE} 題` : '開始複習'}
+              </button>
+            )}
           </>
         ) : any ? (
           <>
             <p>今天的都複習完了。{nextIn > 0 && `下一批在 ${nextIn} 天後。`}</p>
-            <button className="second" onClick={() => go(true)}>
-              加強最不熟的
-            </button>
+            {Object.keys(s.cards).length > 0 && (
+              <button className="second" onClick={() => go(true)}>
+                加強最不熟的假名
+              </button>
+            )}
           </>
         ) : (
           <p>學完第一課後，這裡會在你快忘記的時候出題。</p>
         )}
       </section>
+      {Object.keys(s.study.cards).length > 0 && (
+        <ul className="piles">
+          {piles.map((p) => (
+            <li key={p.id}>
+              <button disabled={!p.n} onClick={() => (unlock(), void p.go())}>
+                <Icon name={p.id} />
+                {p.name}
+                <span>{p.n ? `${p.n} 題` : '沒有要複習的'}</span>
+                {p.n > 0 && <Icon name="next" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <section className="week">
         <h2>這七天答了幾題</h2>
         <div className="bars" role="group" aria-label="每天的答題數">

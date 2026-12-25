@@ -1,0 +1,735 @@
+/*
+ * The mock exam: a question paper and its answer sheet, filled in pencil and corrected in red. Quiet on purpose; the
+ * fox and the shrine's vermilion only come back with the result.
+ */
+.mk {
+  --pencil: color-mix(in srgb, var(--ink) 82%, var(--panel));
+  --red: var(--shu);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--ink);
+}
+.mk-ask,
+.sheet {
+  --pencil: color-mix(in srgb, var(--ink) 82%, var(--panel));
+  --red: var(--shu);
+}
+@media (prefers-color-scheme: dark) {
+  .mk,
+  .mk-ask,
+  .sheet {
+    --red: #ff9c86;
+  }
+}
+.mk h2 {
+  font-size: 1.2rem;
+}
+.mk-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 640px);
+  min-height: calc(var(--safe-t) + 58px);
+  margin-inline: auto;
+  padding: calc(var(--safe-t) + 5px) 14px 5px 6px;
+}
+.mk-top p {
+  flex: 1;
+  line-height: 1.25;
+}
+.mk-top small,
+.mk-part small {
+  display: block;
+  color: var(--soft);
+}
+.mk-clock {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.mk-clock.soon {
+  background: var(--tint);
+  color: var(--ink);
+}
+.mk-aside {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mk-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 28px;
+}
+.mk-scroll > * {
+  width: min(100% - 40px, 600px);
+  margin-inline: auto;
+}
+.mk-scroll > h2 {
+  margin-top: 28px;
+}
+.mk-foot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px max(20px, 50% - 280px) calc(var(--safe-b) + 12px);
+  border-top: 1px solid var(--line);
+}
+.mk-turn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mk-turn > .second,
+.mk-turn > .main {
+  flex: 1;
+  width: auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.mk-turn .round {
+  width: 54px;
+  height: 54px;
+}
+.mk button:disabled,
+.mk-turn button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mk-turn .second small {
+  color: var(--soft);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.mk-end {
+  flex: none;
+  width: 54px;
+  color: var(--soft);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: center;
+}
+.mk-wait,
+.mk-break {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  width: min(100% - 48px, 420px);
+  margin-inline: auto;
+  padding-bottom: 12vh;
+}
+.mk-break h1 {
+  font-size: 1.6rem;
+  line-height: 1.3;
+}
+.mk-break .quiet {
+  justify-self: center;
+}
+
+/* Japanese on the paper */
+.mk-jp {
+  font-size: 1.3rem;
+  line-height: 2;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.mk-jp rt,
+.mk-scene rt,
+.mk-why rt,
+.mk-review small rt {
+  font-size: 0.52em;
+  color: var(--soft);
+  user-select: none;
+}
+.mk-jp mark {
+  background: none;
+  color: inherit;
+  border-bottom: 2px solid currentColor;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mk-gap {
+  display: inline-block;
+  width: 3.6em;
+  height: 1.1em;
+  margin-inline: 0.2em;
+  border-bottom: 2px solid currentColor;
+  vertical-align: -0.12em;
+}
+.mk-num {
+  display: inline-block;
+  min-width: 3em;
+  margin-inline: 0.2em;
+  border: 1.5px solid currentColor;
+  font-size: 0.85em;
+  line-height: 1.5;
+  text-align: center;
+}
+.mk-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 6px 0 10px;
+  border-bottom: 1px solid var(--line);
+  outline: none;
+}
+.mk .mk-part {
+  margin-top: 0;
+  font-size: 1rem;
+}
+.mk-part > b {
+  flex: none;
+  font-size: 1.1rem;
+}
+.mk-part > :not(b) {
+  /* With large text it goes below the name. */
+  flex: 1 1 11.5rem;
+}
+.mk-part .mk-jp {
+  font-size: 1.05rem;
+}
+.mk-text {
+  margin-top: 16px;
+  padding: 10px 16px 14px;
+  border: 1px solid var(--soft);
+}
+.mk .mk-text {
+  width: min(100% - 32px, 608px);
+}
+.mk-text .mk-jp {
+  font-size: 1.2rem;
+}
+.mk-q {
+  scroll-margin-top: 8px;
+  margin-top: 14px;
+}
+.mk-q + .mk-q {
+  margin-top: 30px;
+}
+.mk-q > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mk-q > header > b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.3rem;
+  border: 1.5px solid currentColor;
+  font-size: 1.1rem;
+}
+.mk-flag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.mk-flag[aria-pressed='true'] {
+  color: var(--ink);
+}
+.mk-flag[aria-pressed='true'] path {
+  fill: var(--lamp);
+}
+.mk-ask-line {
+  padding: 4px 0 12px;
+}
+.mk-ask-line .mk-jp {
+  font-size: 1.45rem;
+}
+.mk-ask-line small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+/* The oval of the answer sheet, filled in pencil */
+.mk-options {
+  display: grid;
+}
+.mk-options > * {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.mk-options > label {
+  cursor: pointer;
+}
+.mk-options input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+}
+.mk-options i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 38px;
+  border: 1.5px solid var(--soft);
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 1rem;
+}
+.mk-options .chosen i,
+.mk-options .filled {
+  border-color: var(--pencil);
+  background: var(--pencil);
+  color: var(--panel);
+}
+.mk-options label:active i {
+  background: var(--tint);
+  color: var(--ink);
+}
+.mk-options label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: -1px;
+}
+.mk-options .mk-jp {
+  flex: 1;
+  line-height: 1.8;
+}
+
+/* A sentence in four pieces */
+.mk-jp:has(> span > span > .mk-slot) {
+  line-height: 2.35;
+}
+.mk-slot {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  min-width: 3.1em;
+  min-height: 1.5em;
+  margin: 0 0.15em;
+  padding: 0 0.3em;
+  border-bottom: 2px solid currentColor;
+  line-height: 1.3;
+  vertical-align: -0.15em;
+}
+.mk-slot + .mk-slot {
+  margin-inline-start: 0;
+}
+.mk-slot .mk-jp {
+  font-size: 0.85em;
+  line-height: 1.7;
+}
+.mk-full {
+  padding-inline: 0.45em;
+  background: var(--tint);
+}
+.mk-slot sup {
+  position: absolute;
+  top: 100%;
+  font-size: 0.55em;
+  line-height: 1.3;
+}
+button.mk-slot {
+  font: inherit;
+  font-size: inherit;
+  line-height: 1.3;
+}
+button.mk-slot::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.mk-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+}
+.mk-pieces button {
+  min-width: 56px;
+  min-height: 52px;
+  padding: 0 14px 4px;
+  border-radius: 12px;
+  background: var(--key);
+  box-shadow: inset 0 0 0 1px var(--key-edge), inset 0 -4px 0 var(--key-edge);
+}
+.mk-pieces [aria-pressed='true'] {
+  opacity: 0.4;
+}
+.mk-lay {
+  margin-top: 8px;
+}
+
+/* Answer sheet */
+.mk-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr));
+  gap: 0 14px;
+}
+.mk-card button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.mk-card b {
+  width: 1.6em;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.mk-card [aria-current] {
+  background: var(--tint);
+}
+.mk-card .flagged b {
+  background: linear-gradient(var(--lamp), var(--lamp)) left / 4px 100% no-repeat;
+}
+.mk-bubbles {
+  display: flex;
+  gap: 5px;
+}
+.mk-bubbles i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 24px;
+  border: 1px solid var(--soft);
+  border-radius: 50%;
+  color: var(--soft);
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1;
+}
+.mk-bubbles .filled {
+  border-color: var(--pencil);
+  background: var(--pencil);
+  color: var(--panel);
+}
+.mk-bubbles .key,
+.mk-options .key i {
+  outline: 2.5px solid var(--red);
+  outline-offset: 1.5px;
+}
+.mk-marked {
+  margin-top: 4px;
+}
+.mk-marked .mk-bubbles {
+  gap: 8px;
+}
+
+/* Listening */
+.mk-scene {
+  flex: 1;
+}
+.mk-play {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+}
+.mk-play > p {
+  display: flex;
+  justify-content: space-between;
+  color: var(--soft);
+}
+.mk-play b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.mk-track {
+  display: flex;
+  gap: 3px;
+}
+.mk-track i {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.mk-track .past {
+  background: var(--soft);
+}
+.mk-track .now {
+  background: var(--pencil);
+  animation: mk-saying 0.9s ease-in-out infinite alternate;
+}
+@keyframes mk-saying {
+  to {
+    opacity: 0.45;
+  }
+}
+.mk-mute {
+  margin-bottom: 14px;
+  padding: 8px 14px;
+  background: var(--tint);
+}
+
+/* Front page */
+.mk-front {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 0 24px;
+}
+.mk-front strong {
+  padding: 0.1em 0.3em;
+  border: 2px solid currentColor;
+  font-size: 2.7rem;
+  line-height: 1.2;
+}
+.mk-front h1 {
+  font-size: 1.6rem;
+  line-height: 1.3;
+}
+.mk-scroll > .group + .group {
+  margin-top: 14px;
+}
+.mk-kept {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--tint);
+}
+.mk .mk-kept h2 {
+  font-size: 1.3rem;
+}
+.mk-ask {
+  gap: 10px;
+  width: min(100% - 48px, 360px);
+  padding: 22px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.mk-ask[open] {
+  display: grid;
+}
+.mk-ask::backdrop {
+  background: rgb(15 24 44 / 0.55);
+}
+.mk-ask h2 {
+  font-size: 1.3rem;
+}
+
+/* Result */
+.mk-verdict {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 104px;
+  padding: 4px 0 14px;
+}
+.mk-verdict h1 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+.mk-seal {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 8px;
+  background: var(--shu);
+  color: #fff;
+  font-size: 1.9rem;
+  line-height: 1.05;
+  writing-mode: vertical-rl;
+  transform: rotate(-6deg);
+}
+.fresh .mk-seal {
+  animation: mk-press 0.35s 0.5s cubic-bezier(0.3, 0, 0.3, 1) backwards;
+}
+@keyframes mk-press {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(1.9);
+  }
+}
+.mk-slip {
+  border-collapse: collapse;
+  border: 1.5px solid var(--ink);
+}
+.mk-slip th,
+.mk-slip td {
+  padding: 9px 10px;
+  border: 1px solid var(--soft);
+  font-weight: 400;
+  text-align: start;
+  line-height: 1.3;
+}
+.mk-slip thead th {
+  background: var(--tint);
+  font-size: 0.85rem;
+}
+.mk-slip td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mk-slip td b {
+  font-size: 1.5rem;
+}
+.mk-slip small {
+  display: block;
+}
+.mk-total td b {
+  font-size: 2.1rem;
+}
+.mk-met small {
+  color: var(--good);
+}
+.mk-unmet small {
+  color: var(--bad);
+}
+.mk-slip + .note {
+  margin-top: 10px;
+}
+.mk-shares li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.mk-shares li > i {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.mk-shares i i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--good);
+}
+.mk-todo li {
+  padding: 8px 0;
+}
+.mk-todo p {
+  color: var(--soft);
+}
+.mk-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 28px;
+  margin-bottom: 6px;
+}
+.mk-scroll h3 {
+  margin-top: 16px;
+  color: var(--soft);
+  font-size: 1rem;
+}
+.mk-review {
+  display: grid;
+  gap: 12px;
+}
+.mk-review .key i {
+  color: var(--ink);
+}
+.mk-review .key .filled {
+  color: var(--panel);
+}
+.mk-review .mk-options small {
+  flex: none;
+  color: var(--soft);
+}
+.mk-review .mk-options .key small {
+  color: var(--red);
+}
+.mk-review .mk-options .key .mk-ok {
+  color: var(--good);
+}
+.mk-why {
+  line-height: 1.75;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+.mk-ask-line small,
+.mk-pairs small,
+.mk-why {
+  white-space: pre-line;
+}
+.mk-pairs {
+  display: grid;
+  gap: 8px;
+}
+.mk-pairs small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+.mk-pairs .mk-jp {
+  font-size: 1.2rem;
+}
+.mk-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* In the exam home */
+.mk-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.mk-list li:last-child button {
+  border-bottom: 0;
+}
+.mk-list button > span:first-child {
+  flex: 1;
+}
+.mk-list button > span:first-child small {
+  display: block;
+  color: var(--soft);
+}
+.mk-best {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.mk-best b {
+  margin-inline: 4px 3px;
+  font-size: 1.6rem;
+}
+.mk-best small,
+.mk-list .icon {
+  color: var(--soft);
+}
+.mk-list .icon {
+  width: 1.1em;
+}
+@media (max-height: 700px) {
+  .mk-options > * {
+    min-height: 50px;
+  }
+  .mk-front {
+    padding: 0 0 14px;
+  }
+}

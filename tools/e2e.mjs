@@ -84,7 +84,7 @@ async function open(name, options = {}, state, init, arg) {
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
-    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .lf-scroll *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
     check(!cut.length, `${name}/${n}: off screen: ${cut}`)
     if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` })
   }
@@ -155,6 +155,108 @@ async function play(page, shot, wrongAt = -1) {
   }
   await page.waitForTimeout(1500)
   return n
+}
+
+/** Answers a list of questions of the everyday area; the first one wrongly. */
+async function rounds(page, shot, name) {
+  const seen = new Set()
+  await page.locator('.exercise[data-step]').waitFor()
+  for (let n = 0; await page.locator('.exercise[data-step]').count(); n++) {
+    if (n > 60) throw new Error(`${name} never ends`)
+    const ex = page.locator('.exercise')
+    const [kind, answer, at] = await page.evaluate(() => [document.querySelector('.exercise').dataset.step, document.querySelector('.exercise').dataset.answer, document.querySelector('progress').value])
+    if (!seen.has(kind)) seen.add(kind), await page.waitForTimeout(300), await shot(`${name}-${kind}`)
+    if (kind === 'meet') await ex.getByRole('button', { name: '記住了' }).click()
+    else {
+      if (kind === 'keys') {
+        for (const d of answer) await ex.getByRole('button', { name: d, exact: true }).click()
+        await ex.getByRole('button', { name: '就是這個價錢' }).click()
+      } else await ex.locator('.option').nth(seen.has('asked') ? Number(answer) : answer === '0' ? 1 : 0).click()
+      await page.locator(kind === 'keys' || seen.has('asked') ? '.lf-ok' : '.lf-no').waitFor()
+      if (!seen.has('asked') || (kind === 'keys' && n === 0)) await page.waitForTimeout(300), await shot(`${name}-answered`)
+      seen.add('asked')
+      await page.locator('.lf-foot .main').click({ timeout: 1500 }).catch(() => {})
+    }
+    await page.waitForFunction((v) => document.querySelector('.finish') || document.querySelector('progress')?.value !== v, at)
+  }
+  await page.locator('.finish').waitFor()
+  await page.waitForTimeout(500)
+}
+
+async function life(name, id, options) {
+  const { ctx, page, shot } = await open(name, options, { done: { 'h-a': 3 } })
+  const button = (n) => page.getByRole('button', { name: n, exact: true })
+  await button('生活').click()
+  await page.locator('[data-shop]').first().waitFor()
+  await page.waitForTimeout(300)
+  await shot('street')
+  await page.locator(`[data-shop=${id}]`).click()
+  await page.locator('[data-part=words]').waitFor()
+  await shot('shop')
+  for (const part of ['words', 'phrases', 'talk', 'replies', 'signs']) {
+    await page.locator(`[data-part=${part}]`).click()
+    if (part === 'phrases') {
+      await page.waitForTimeout(200)
+      await shot('phrase')
+      while (await page.locator('.lf-phrase').count()) {
+        if (await page.locator('.lf-swaps button').count()) await page.locator('.lf-swaps button').last().click()
+        await page.locator('.lf-pager .main').click()
+      }
+    }
+    if (part === 'talk') {
+      await button('中文').click()
+      await page.waitForTimeout(200)
+      await shot('talk')
+      for (let more = true; more; ) {
+        await button('換你說').click()
+        for (let first = true; ; ) {
+          const end = page.getByRole('button', { name: /^(完成對話|演下一段)$/ })
+          await page.getByRole('button', { name: /^(完成對話|演下一段|我說了|對方說話中，跳過)$/ }).waitFor()
+          if (await end.count()) {
+            more = (await end.textContent()) === '演下一段'
+            await end.click()
+            break
+          }
+          if (await button('我說了').count()) {
+            if (first) await button('看日文，聽示範').click(), await page.waitForTimeout(200), await shot('act')
+            first = false
+            await button('我說了').click()
+          } else await button('對方說話中，跳過').click({ timeout: 1000 }).catch(() => {})
+          await page.waitForTimeout(60)
+        }
+      }
+    } else await rounds(page, shot, part)
+    await page.locator('.finish').waitFor()
+    if (part === 'words' || part === 'signs') await shot(`${part}-closing`)
+    await page.locator('.finish button').last().click()
+    if (!(await page.locator('[data-part]').count())) await page.locator('[data-shop]').first().waitFor(), await page.locator(`[data-shop=${id}]`).click()
+    await page.locator('[data-part=words]').waitFor()
+  }
+  const lit = await page.evaluate((id) => Object.keys(JSON.parse(localStorage.learnjpn).study.done).filter((k) => k.startsWith(`life-${id}/`)), id)
+  check(lit.length === 7, `${name}: lamps ${lit}`)
+  await button('回到街上').click()
+  await page.locator('[data-shop=numbers]').click()
+  await page.waitForTimeout(200)
+  await shot('numbers')
+  for (const game of ['mix', 'typed']) {
+    await page.locator(`[data-game=${game}]`).click()
+    await rounds(page, shot, game)
+    await shot(`${game}-closing`)
+    await button('換一種').click()
+  }
+  // The shop's words come back in the review tab.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.learnjpn)
+    for (const c of Object.values(s.study.cards)) c.due = 0
+    localStorage.setItem('learnjpn', JSON.stringify(s))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: /^複習/ }).click()
+  await page.waitForTimeout(200)
+  await shot('review')
+  await page.locator('.piles button', { hasText: '生活' }).click()
+  await rounds(page, shot, 'again')
+  await ctx.close()
 }
 
 async function song(name, track, options) {
@@ -431,6 +533,11 @@ const jobs = {
     check((await play(page, shot)) === 15, 'review is 15 questions')
     await page.getByRole('button', { name: '完成' }).click()
     await ctx.close()
+  },
+  /** One shop's five parts, the numbers game, and the words again when they are due. */
+  async life() {
+    const [small, large] = [{ width: 375, height: 553 }, { width: 440, height: 880 }]
+    await Promise.all([life('life', 'konbini', { viewport: small }), life('life-dark', 'doctor', { viewport: large, colorScheme: 'dark' })])
   },
   /** Every step of one song, with a stand-in for YouTube's player. */
   async songs() {
