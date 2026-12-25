@@ -183,6 +183,141 @@ async function rounds(page, shot, name) {
   await page.waitForTimeout(500)
 }
 
+/** Answers a list of the exam area; the first question with options wrongly. */
+async function study(page, shot, name, wrong = true) {
+  const seen = new Set()
+  let slip = wrong
+  await page.locator('.exercise[data-ex]').waitFor()
+  for (let n = 0; await page.locator('.exercise[data-ex]').count(); n++) {
+    if (n > 90) throw new Error(`${name} never ends`)
+    const [text, at] = await page.evaluate(() => [document.querySelector('.exercise').dataset.ex, document.querySelector('progress').value])
+    const ex = JSON.parse(text)
+    const kind = ex.t + (ex.ask ?? ex.item?.kind ?? '')
+    if (!seen.has(kind)) seen.add(kind), await page.waitForTimeout(300), await shot(`${name}-${kind}`)
+    const key = (k) => page.locator(`.exercise [data-key="${k}"]:not([disabled])`).first().click()
+    const next = () => page.locator('.exercise').getByRole('button', { name: '繼續', exact: true }).click()
+    if (['meet', 'kanji', 'grammar'].includes(ex.t)) await next()
+    else if (ex.t === 'pairs') {
+      for (const i of ex.pairs.keys()) await key(`jp-${i}`), await key(`zh-${i}`)
+      await next()
+    } else {
+      if (ex.t === 'order') for (const i of ex.parts.keys()) {
+        // Two pieces with the same text: either will do.
+        await key(i)
+      }
+      else {
+        const right = ex.t === 'reading' ? ex.text.qs[ex.at].answer : ex.t === 'listening' ? ex.item.answer : ex.answer
+        await key(slip ? (right ? 0 : 1) : right)
+      }
+      await page.locator('.verdict').waitFor()
+      const ok = await page.locator('.verdict-ok').count()
+      const meant = ex.t === 'order' || !slip
+      check(ok > 0 === meant, `${name}: ${text.slice(0, 200)} judged ${ok ? 'right' : 'wrong'}`)
+      if (!seen.has(`${kind}!`)) seen.add(`${kind}!`), await page.waitForTimeout(350), await shot(`${name}-${kind}-${ok ? 'right' : 'wrong'}`)
+      if (ex.t !== 'order') slip = false
+      await page.locator('.verdict .main').click({ timeout: 1000 }).catch(() => {})
+    }
+    await page.waitForFunction((v) => document.querySelector('.finish') || document.querySelector('progress')?.value !== v, at)
+  }
+  await page.locator('.finish').waitFor()
+  await page.waitForTimeout(600)
+}
+
+async function exam(name, level, options) {
+  const { ctx, page, shot } = await open(name, options, { done: { 'h-a': 3 } })
+  const button = (n) => page.getByRole('button', { name: n, exact: true })
+  const done = () => page.evaluate(() => JSON.parse(localStorage.learnjpn).study)
+  await button('檢定').click()
+  await page.waitForTimeout(200)
+  await shot('setup')
+  await page.locator('input[name=level]').nth(level === 'n5' ? 0 : 1).check({ force: true })
+  if (level === 'n4') await page.getByLabel('還沒決定').check()
+  await button('翻開第一頁').click()
+  await page.locator('.ex-open .main:not([disabled])').waitFor()
+  await page.waitForTimeout(200)
+  await shot('home')
+  const unit = `${level}-01`
+  const sheet = async () => {
+    await page.locator(`[data-unit=${unit}]`).click()
+    await page.locator('[data-step]').first().waitFor()
+  }
+  await sheet()
+  await page.waitForTimeout(400)
+  await shot('unit')
+  const steps = await page.locator('[data-step]').evaluateAll((all) => all.map((b) => b.dataset.step))
+  const kinds = new Set()
+  for (const id of [...steps.slice(0, -1).filter((id) => !kinds.has(id.replace(/^.*\/|[-\d]+$/g, '')) && kinds.add(id.replace(/^.*\/|[-\d]+$/g, ''))), steps.at(-1)]) {
+    await page.locator(`[data-step="${id}"]`).click()
+    const kind = id.split('/')[1]
+    await study(page, shot, kind, id !== steps.at(-1))
+    await shot(`${kind}-closing`)
+    await page.locator('.finish .panel button').last().click()
+    if (id !== steps.at(-1)) await sheet()
+  }
+  const s = await done()
+  check(steps.every((id) => id in s.done), `${name}: the check stamps the unit: ${steps.filter((id) => !(id in s.done))}`)
+  await page.waitForTimeout(300)
+  await shot('stamped')
+
+  // A mock exam without the clock, all sections, two answers wrong.
+  await page.locator('.mk-list button').first().click()
+  await page.locator('.mk-front').waitFor()
+  await shot('mock-cover')
+  await page.getByRole('switch', { name: /計時/ }).uncheck()
+  await button('開始作答').click()
+  const seen = new Set()
+  let wrong = 2
+  for (let n = 0; !(await page.locator('.mk-shares').count()); n++) {
+    if (n > 200) throw new Error(`${name}: the mock exam never ends`)
+    await page.locator('.mk-q, .mk-break').first().waitFor()
+    if (await page.locator('.mk-break').count()) {
+      await shot(`mock-break-${seen.size}`)
+      await page.locator('.mk-break .main').click()
+      await page.locator('.mk-q').first().waitFor()
+      continue
+    }
+    const part = await page.locator('.mk-part b').first().textContent()
+    const tag = `${await page.locator('.mk-top p').first().textContent().then((t) => t.slice(0, 2))}${part}`
+    if (!seen.has(tag)) seen.add(tag), await page.waitForTimeout(250), await shot(`mock-${[...seen].length}`)
+    for (const q of await page.locator('.mk-q').all()) {
+      const right = Number(await q.getAttribute('data-answer'))
+      await q.locator('input[type=radio]').nth(wrong-- > 0 ? (right ? 0 : 1) : right).check({ force: true })
+      if ((await q.locator('.mk-lay').count()) && !seen.has('laid')) seen.add('laid'), await q.locator('.mk-lay').click(), await q.locator('.mk-pieces button').first().click(), await page.waitForTimeout(150), await shot('mock-laid'), await q.locator('.mk-pieces button').first().click(), await q.locator('.mk-lay').click(), await q.locator('input[type=radio]').nth(right).check({ force: true })
+    }
+    const on = page.getByRole('button', { name: /^(下一頁|下一題)$/ })
+    if (await on.count()) {
+      const key = await page.locator('.mk-q').first().getAttribute('data-key')
+      await on.click()
+      await page.waitForFunction((k) => document.querySelector('.mk-q')?.dataset.key !== k, key)
+      continue
+    }
+    if (await page.getByRole('button', { name: /^答案卡/ }).count()) {
+      await page.getByRole('button', { name: /^答案卡/ }).click()
+      await page.waitForTimeout(300)
+      if (!seen.has('card')) seen.add('card'), await shot('mock-card')
+    }
+    await button('交卷').last().click()
+    await page.waitForTimeout(200)
+  }
+  await page.waitForTimeout(500)
+  await shot('mock-result')
+  const points = (await done()).mocks[`${level}-mock-1`] ?? Object.values((await done()).mocks)[0]
+  check(points?.last > 170 && points.last < 180, `${name}: mock result ${JSON.stringify(points)}`)
+
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.learnjpn)
+    for (const c of Object.values(s.study.cards)) c.due = 0
+    localStorage.setItem('learnjpn', JSON.stringify(s))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: /^複習/ }).click()
+  await page.waitForTimeout(200)
+  await shot('review')
+  await page.locator('.piles button', { hasText: '檢定' }).click()
+  await study(page, shot, 'again')
+  await ctx.close()
+}
+
 async function life(name, id, options) {
   const { ctx, page, shot } = await open(name, options, { done: { 'h-a': 3 } })
   const button = (n) => page.getByRole('button', { name: n, exact: true })
@@ -538,6 +673,11 @@ const jobs = {
   async life() {
     const [small, large] = [{ width: 375, height: 553 }, { width: 440, height: 880 }]
     await Promise.all([life('life', 'konbini', { viewport: small }), life('life-dark', 'doctor', { viewport: large, colorScheme: 'dark' })])
+  },
+  /** The stamp book: a plan, every kind of step, a stamp, a whole mock exam, and the cards when they are due. */
+  async exam() {
+    const [small, large] = [{ width: 375, height: 553 }, { width: 440, height: 880 }]
+    await Promise.all([exam('exam', 'n5', { viewport: small }), exam('exam-dark', 'n4', { viewport: large, colorScheme: 'dark' })])
   },
   /** Every step of one song, with a stand-in for YouTube's player. */
   async songs() {

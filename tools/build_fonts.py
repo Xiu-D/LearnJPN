@@ -3,7 +3,7 @@
     python tools/build_fonts.py <folder with the unpacked @fontsource/huninn and @fontsource/klee-one>
 
 Huninn (interface) covers every character in src/, content/ and index.html.
-Klee One (handwritten-style kana) covers kana, the origin kanji and the Japanese words.
+Klee One (handwritten-style kana) covers kana, the origin kanji and the Japanese of words, songs, exam and everyday life.
 Run it again after adding text; `npm test` fails when a character is missing.
 """
 import io, json, re, sys
@@ -17,8 +17,25 @@ KANA = "".join(map(chr, [*range(0x3041, 0x3097), *range(0x30A1, 0x30FB), 0x30FC]
 
 
 def used_everywhere():
-    files = [ROOT / "index.html", *(ROOT / "content").glob("*.json"), *(p for p in (ROOT / "src").rglob("*") if p.suffix in (".ts", ".tsx"))]
+    files = [ROOT / "index.html", *(ROOT / "content").rglob("*.json"), *(p for p in (ROOT / "src").rglob("*") if p.suffix in (".ts", ".tsx"))]
     return "".join(f.read_text("utf8") for f in files)
+
+
+RUBY = re.compile(r"\{([^|}]+)\|([^}]+)\}")
+# Fields whose text is Chinese: only what is written {漢字|かな} in them is Japanese.
+CHINESE = {"zh", "why", "note", "tip", "tips", "when", "explain", "watch", "scene", "place", "where", "goal", "about", "title", "seal", "trad", "form"}
+
+
+def japanese_in(value, key=""):
+    """The Japanese of content/exam and content/life. A pair of texts is a sentence and its meaning."""
+    if isinstance(value, dict):
+        return "".join(japanese_in(v, k) for k, v in value.items())
+    if isinstance(value, list):
+        pair = key != "tips" and len(value) == 2 and all(isinstance(v, str) for v in value) and key not in ("options", "parts", "on", "kun")
+        return "".join(japanese_in(v, "zh" if pair and i else key) for i, v in enumerate(value))
+    if not isinstance(value, str):
+        return ""
+    return "".join(a + b for a, b in RUBY.findall(value)) if key in CHINESE else value
 
 
 def used_japanese():
@@ -26,7 +43,8 @@ def used_japanese():
     words = json.loads((ROOT / "content/words.json").read_text("utf8"))
     songs = json.loads((ROOT / "content/tracks.json").read_text("utf8"))["tracks"]
     sung = "".join(s["title"] + "".join(p[0] + p[1] for p in s["parts"]) + "".join(w[0] + w[1] for w in s["words"]) + "".join(e[0] for e in s["grammar"]["examples"]) for s in songs)
-    return KANA + "行" + sung + "".join(k.get("oh", "") + k.get("ok", "") for k in kana) + "".join(w[0] + w[1] for s in words.values() for r in s.values() for w in r)
+    studied = "".join(japanese_in(json.loads(f.read_text("utf8"))) for d in ("exam", "life") for f in (ROOT / "content" / d).rglob("*.json"))
+    return KANA + "行" + studied + sung + "".join(k.get("oh", "") + k.get("ok", "") for k in kana) + "".join(w[0] + w[1] for s in words.values() for r in s.values() for w in r)
 
 
 def build(folder, prefix, weight, text, out, name):

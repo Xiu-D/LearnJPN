@@ -5,7 +5,8 @@ import { cue, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
-import { loadScenes } from '../lib/study/content'
+import { LEVELS, loadLevel, loadScenes } from '../lib/study/content'
+import { buildStudyReview, type StudyEx } from '../lib/study/exam'
 import { buildLifeReview, type LifeStep } from '../lib/study/life'
 import { getState, nextUnit, parse, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
@@ -253,7 +254,7 @@ function Detail({ ch, onClose, start }: { ch: string; onClose: () => void; start
   )
 }
 
-export function Review({ start, onLife }: { start: Start; onLife: (list: LifeStep[]) => void }) {
+export function Review({ start, onExam, onLife }: { start: Start; onExam: (list: StudyEx[]) => void; onLife: (list: LifeStep[]) => void }) {
   const s = useStore()
   const today = dayNumber()
   const cards = [...Object.values(s.cards), ...Object.values(s.study.cards)]
@@ -269,7 +270,13 @@ export function Review({ start, onLife }: { start: Start; onLife: (list: LifeSte
   const go = (extra: boolean) => start({ title: extra ? '加強練習' : '今天的複習', list: buildReview(s.cards, today, Math.random, extra) })
   const piles = [
     { id: 'learn', name: '假名', n: dueCards(s.cards, today).length, go: () => go(false) },
-    { id: 'life', name: '生活', n: count('life|'), go: async () => onLife(buildLifeReview(s.study.cards, today, await loadScenes('all'))) },
+    {
+      id: 'exam',
+      name: '檢定',
+      n: LEVELS.reduce((n, l) => n + count(`${l}|`), 0),
+      go: async () => onExam(buildStudyReview(s.study.cards, today, await Promise.all(LEVELS.filter((l) => count(`${l}|`)).map(loadLevel)))),
+    },
+    { id: 'life', name: '生活', n: count('life|'), go: async () => onLife(buildLifeReview(s.study.cards, today, await loadScenes('all'), Math.random, REVIEW_SIZE)) },
   ] as const
   const first = piles.find((p) => p.n > 0)
   return (

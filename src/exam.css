@@ -1,0 +1,827 @@
+/*
+ * Exam: the shrine's stamp book. Paper pages in a cloth cover, one vermilion stamp for each unit.
+ * --field is the cloth of the level's book; the rest are the colours and shapes of the app.
+ */
+
+/* Japanese text */
+.jp {
+  font-family: Klee, 'YuKyokasho', 'Hiragino Maru Gothic ProN', Huninn, sans-serif;
+}
+.jp,
+.zh {
+  /* Each speaker of a dialogue has a line. */
+  white-space: pre-line;
+  line-height: 1.75;
+}
+.jp:has(rt),
+.zh:has(rt) {
+  line-height: 2.1;
+}
+.jp rt,
+.zh rt {
+  font-size: 0.52em;
+  line-height: 1.1;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.jp mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline 3px var(--mark, var(--field));
+  text-underline-offset: 0.28em;
+}
+.jp .whole {
+  white-space: nowrap;
+}
+.ex-gap {
+  display: inline-block;
+  width: 3em;
+  height: 1.2em;
+  margin-inline: 0.2em;
+  vertical-align: -0.2em;
+  border-bottom: 3px solid var(--mark, var(--field));
+}
+@media (prefers-color-scheme: dark) {
+  .study .panel,
+  .study .verdict {
+    --mark: var(--lamp);
+  }
+}
+
+/* A session. The verdict stands below the question instead of over it, since it may have more to say. */
+.study .exercise {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transition: none;
+}
+.study.lesson:has(.verdict) .exercise:has(.options) {
+  transform: none;
+}
+.study .ledge::after {
+  display: none;
+}
+.study .stage {
+  flex: 1 0 auto;
+}
+.study .stage-low {
+  flex: 0 0 auto;
+}
+.study:has(.verdict) .stage {
+  padding-block: 14px 30px;
+}
+.study:has(.verdict) .panel {
+  padding-bottom: 18px;
+}
+.study .verdict {
+  position: relative;
+  flex: none;
+  max-height: 56%;
+  overflow-y: auto;
+  border-radius: 0;
+}
+.study .verdict::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--bad);
+}
+.study .verdict-ok::before {
+  background: var(--good);
+}
+.ex-more {
+  grid-template-columns: 1fr;
+}
+.ex-told {
+  display: grid;
+  gap: 4px;
+  line-height: 1.55;
+}
+.ex-told strong small {
+  margin-inline-start: 0.7em;
+  font-size: 1rem;
+}
+.ex-right .jp {
+  font-size: 1.3rem;
+}
+.ex-ruby {
+  margin-inline-end: -8px;
+  font-size: 1.15rem;
+}
+.ex-ruby rt {
+  font-size: 0.6em;
+}
+.ex-ruby[aria-pressed='false'] rt {
+  visibility: hidden;
+}
+
+/* What is asked */
+.study .card {
+  max-width: calc(100vw - 48px);
+}
+.study .card-ask {
+  width: min(100%, 460px);
+}
+.ex-word {
+  padding: 22px 26px 18px;
+}
+.ex-word .pic {
+  font-size: 3.4rem;
+}
+.ex-big {
+  --room: calc(min(100vw, 500px) - 120px);
+  font-size: min(3.4rem, var(--room) / var(--letters, 1));
+  white-space: nowrap;
+}
+.ex-big .jp {
+  line-height: 1.5;
+}
+.ex-big .jp:has(rt) {
+  line-height: 1.75;
+}
+.ex-big rt {
+  font-size: 0.36em;
+}
+.ex-sentence {
+  font-size: 1.35rem;
+  text-wrap: pretty;
+}
+.ex-zh {
+  font-size: 1.3rem;
+}
+.ex-pos {
+  margin-inline-start: 0.7em;
+  white-space: nowrap;
+}
+.ex-note {
+  padding: 8px 14px;
+  border-inline-start: 4px solid var(--lamp);
+  border-radius: 4px 12px 12px 4px;
+  background: var(--tint);
+}
+.ex-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ex-line p,
+.ex-text p {
+  text-wrap: pretty;
+}
+.ex-line p {
+  flex: 1;
+  font-size: 1.15rem;
+}
+.ex-line small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+/* Answers */
+.study .ex-options .option {
+  min-height: 62px;
+  padding: 6px 12px 11px;
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+.study .ex-options:not(.ex-one) .right::after {
+  top: 7px;
+  right: 10px;
+  width: 7px;
+  height: 13px;
+}
+.study .option .jp {
+  font-size: min(1.35rem, (min(100vw, 540px) / 2 - 48px) / var(--letters, 1));
+  line-height: 1.35;
+}
+.study .option .jp:has(rt) {
+  line-height: 1.8;
+}
+.study .ex-one {
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+.study .ex-one .option {
+  min-height: 54px;
+  padding-inline: 16px 44px;
+  text-align: start;
+}
+.study .ex-one .option .jp {
+  font-size: 1.2rem;
+}
+.ex-one b {
+  margin-inline-end: 0.7em;
+}
+.ex-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.study .ex-three .option {
+  min-height: 92px;
+  font-size: 2.2rem;
+}
+.ex-now {
+  box-shadow: inset 0 0 0 4px var(--lamp), inset 0 -7px 0 var(--lamp);
+}
+.ex-pairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-content: center;
+}
+.ex-pairs > div {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
+.study .ex-pairs .option {
+  min-height: 60px;
+  padding: 4px 8px 9px;
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+.ex-pairs [aria-pressed='true'] {
+  background: var(--field);
+  color: var(--on);
+  box-shadow: inset 0 4px 0 rgb(0 0 0 / 0.2);
+}
+.ex-taken {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s, visibility 0s 0.3s;
+}
+
+/* A sentence in pieces */
+.ex-slots {
+  align-items: center;
+  width: min(100%, 520px);
+  min-height: 68px;
+  padding: 6px 4px;
+  border-bottom: 3px solid color-mix(in srgb, var(--field) 60%, transparent);
+}
+.ex-slots .tile,
+.ex-tiles .tile {
+  min-height: 52px;
+  padding: 2px 13px 7px;
+  font-size: 1.25rem;
+}
+.ex-slots .jp,
+.ex-tiles .jp {
+  line-height: 1.5;
+}
+.ex-slots .jp:has(rt),
+.ex-tiles .jp:has(rt) {
+  line-height: 1.8;
+}
+.ex-slot {
+  color: var(--soft);
+}
+
+.study .stage:has(.ex-slots) {
+  padding-bottom: 54px;
+}
+
+/* Much to read: a page of its own */
+.ex-leaf {
+  flex: 1 1 0;
+  min-height: 200px;
+  overflow-y: auto;
+  padding: 18px max(26px, 50% - 270px) 22px;
+}
+.ex-leaf > div {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 4px 0 var(--edge);
+  --soft: var(--paper-soft);
+  --tint: color-mix(in srgb, var(--lamp) 20%, var(--paper));
+  --mark: var(--field);
+}
+.study .ex-foot {
+  padding-top: 14px;
+}
+.ex-kanji {
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: end;
+  gap: 18px;
+}
+.ex-kanji p {
+  display: grid;
+  justify-items: center;
+}
+.ex-kanji strong {
+  font-size: 5.6rem;
+  line-height: 1.1;
+}
+.ex-kanji .soft strong {
+  font-family: 'PingFang TC', Huninn, sans-serif;
+  font-size: 3.4rem;
+  line-height: 1.3;
+}
+.ex-kanji h2 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+.ex-readings {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.ex-readings div {
+  display: flex;
+  gap: 14px;
+}
+.ex-readings dt {
+  flex: none;
+  color: var(--soft);
+}
+.ex-readings dd {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+.ex-readings i {
+  color: var(--soft);
+  font-style: normal;
+}
+.ex-pattern .jp {
+  font-size: 1.8rem;
+  line-height: 1.4;
+}
+.ex-form {
+  padding: 6px 14px;
+  border: 2px solid var(--field);
+  border-radius: 6px;
+}
+.ex-text h2 {
+  font-size: 1.15rem;
+}
+.ex-text > div > p {
+  font-size: 1.2rem;
+}
+.ex-text > div {
+  gap: 4px;
+}
+.ex-question h3 {
+  font-size: 1.15rem;
+}
+.ex-question h3 small {
+  display: block;
+}
+/* With the verdict there, question and text share one scroll. */
+.study:has(.verdict) .ex-text {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+.ex-listen p {
+  max-width: 22em;
+}
+.ex-beats {
+  display: flex;
+  gap: 7px;
+}
+.ex-beats i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--field);
+}
+.ex-beats [data-voice='b'] {
+  border-radius: 2px;
+}
+.ex-beats .on {
+  background: var(--field);
+}
+.study .ex-script {
+  justify-content: start;
+}
+.ex-lines {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 520px);
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: start;
+}
+.ex-lines .round {
+  width: 44px;
+  height: 44px;
+}
+
+/* The last page */
+.study.finish {
+  overflow-y: auto;
+}
+.study.finish h1 {
+  text-wrap: balance;
+}
+.study .ex-missed {
+  display: grid;
+  max-height: 32vh;
+  overflow-y: auto;
+}
+.ex-missed button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  text-align: start;
+}
+.ex-missed .jp {
+  font-size: 1.2rem;
+}
+.ex-missed button > span {
+  flex: 1;
+  padding-block: 5px;
+}
+.ex-missed small {
+  display: inline-block;
+  margin-inline-start: 0.8em;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+.ex-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ex-share span:first-child {
+  margin-inline-end: 6px;
+}
+.ex-press {
+  position: relative;
+  margin-block: 12px;
+}
+.ex-press .party {
+  inset: -30vh -50vw;
+}
+.ex-paper {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(48vw, 30vh, 220px);
+  aspect-ratio: 0.72;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: -7px 0 0 var(--field), 0 6px 0 rgb(0 0 0 / 0.28);
+}
+.ex-paper .seal {
+  width: 74%;
+  animation: press 0.55s 0.25s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+}
+@keyframes press {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-5deg);
+  }
+}
+.ex-load {
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Stamps */
+.seal {
+  --red: #c8361d;
+  display: block;
+  width: 100%;
+  transform: rotate(-5deg);
+}
+.seal text {
+  fill: var(--red);
+}
+.seal-edge {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 5;
+}
+.seal-none {
+  transform: none;
+}
+.seal-none .seal-edge {
+  stroke: var(--paper-soft);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  opacity: 0.6;
+}
+.seal-none text {
+  fill: var(--paper-soft);
+}
+.seal-done .seal-edge {
+  fill: var(--red);
+}
+.seal-done text {
+  fill: var(--paper);
+}
+.seal-speck {
+  fill: var(--paper);
+}
+
+/* Home: the book lies open at today's page */
+.ex-home section {
+  margin-bottom: 30px;
+}
+.ex-home h2 {
+  margin-bottom: 8px;
+  font-size: 1.25rem;
+}
+.ex-setup > .ex-note {
+  margin-bottom: 16px;
+}
+.ex-home > .ex-note {
+  margin-bottom: 30px;
+}
+.ex-open {
+  display: grid;
+  gap: 14px;
+}
+.ex-spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 7px solid var(--field);
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 6px 0 var(--edge);
+}
+.ex-spread button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 188px;
+  padding: 12px 10px;
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+.ex-spread button + button {
+  border-inline-start: 2px solid color-mix(in srgb, var(--paper-ink) 16%, var(--paper));
+  background: color-mix(in srgb, var(--paper-ink) 4%, var(--paper));
+}
+.ex-days strong {
+  font-size: 3.9rem;
+  line-height: 1.15;
+}
+.ex-days strong span {
+  margin-inline-start: 0.2em;
+  font-size: 1.2rem;
+}
+.ex-days strong:not(:has(span)) {
+  font-size: 1.7rem;
+  line-height: 1.5;
+}
+.ex-spread small {
+  color: var(--paper-soft);
+  font-size: 0.9rem;
+}
+.ex-page-now .seal {
+  width: min(27vw, 118px);
+}
+.ex-page-now span {
+  margin-top: 8px;
+  font-size: 1.15rem;
+}
+.ex-today {
+  display: grid;
+  gap: 2px;
+}
+.ex-today .ex-share {
+  font-size: 1.15rem;
+}
+.ex-open .main {
+  overflow-wrap: anywhere;
+}
+.ex-skills dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.ex-skills dl > div {
+  display: grid;
+  grid-template-columns: 4.6em 1fr;
+  align-items: center;
+}
+.ex-skills dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 0;
+}
+.ex-skills progress {
+  flex: 1 1 100px;
+}
+.ex-skills dd span {
+  flex: 0 0 7.4em;
+  color: var(--soft);
+  font-size: 0.95rem;
+  text-align: end;
+}
+.ex-skills progress,
+.ex-skills progress::-webkit-progress-bar {
+  background: var(--tint);
+}
+.ex-skills progress::-webkit-progress-value {
+  background: #eaa62c;
+}
+/* One long sheet folded into pages, as such books are. */
+.ex-book h2 small {
+  margin-inline-start: 0.7em;
+  font-size: 0.95rem;
+}
+.ex-book ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.85rem, 1fr));
+  row-gap: 8px;
+  border-block: 6px solid var(--field);
+  border-radius: 6px;
+  background: var(--field);
+  overflow: hidden;
+}
+.ex-book li {
+  background: var(--paper);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--paper-ink) 20%, var(--paper));
+}
+.ex-book li:nth-child(even) {
+  background: color-mix(in srgb, var(--paper-ink) 5%, var(--paper));
+}
+.ex-book button {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  min-height: 112px;
+  padding: 13px 4px 8px;
+  color: var(--paper-ink);
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+.ex-book button:focus-visible {
+  outline-offset: -4px;
+}
+.ex-book .seal {
+  width: 58px;
+}
+/* The fox's ribbon marks the page. */
+.ex-book [aria-current]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 7px;
+  width: 10px;
+  height: 27px;
+  background: var(--lamp);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+.ex-steps button,
+.ex-switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+}
+.ex-steps span:not(.lantern),
+.ex-switch span {
+  flex: 1;
+}
+.ex-steps strong {
+  display: block;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.ex-steps small {
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+.ex-steps .icon {
+  width: 1.1em;
+  color: var(--soft);
+}
+.ex-switch [role='switch'] {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border-radius: 16px;
+  background: radial-gradient(circle, #fff 12px, transparent 13px) -10px 0 no-repeat var(--soft);
+}
+.ex-switch :checked {
+  background-color: var(--good);
+  background-position-x: 10px;
+}
+
+/* Choosing a book and a day */
+.ex-setup > p {
+  margin-bottom: 14px;
+}
+.ex-goal {
+  display: grid;
+  gap: 18px;
+}
+.ex-covers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.ex-covers label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 14px 8px 12px;
+  border-radius: 14px;
+  text-align: center;
+  line-height: 1.35;
+}
+.ex-covers label:has(:checked) {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 3px var(--good);
+}
+.ex-covers label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.ex-covers input {
+  position: absolute;
+  opacity: 0;
+}
+.ex-covers strong {
+  margin-top: 6px;
+  font-size: 1.4rem;
+}
+.ex-covers small {
+  color: var(--soft);
+}
+.ex-cover {
+  width: min(72%, 128px);
+}
+.ex-cover-leaves {
+  fill: var(--paper);
+  stroke: var(--edge);
+}
+.ex-cover pattern path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+.ex-cloth {
+  opacity: 0.24;
+}
+.ex-slip {
+  fill: #fdf8ea;
+}
+.ex-cover text {
+  fill: #2a2118;
+}
+.ex-goal [type='date'] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.ex-goal .main:disabled {
+  background: var(--soft);
+  color: var(--panel);
+}
+
+@media (max-height: 700px) {
+  .ex-spread button {
+    min-height: 158px;
+  }
+  .ex-word {
+    padding: 14px 22px 10px;
+  }
+  .ex-sentence {
+    font-size: 1.25rem;
+  }
+  .ex-press .ex-paper {
+    width: 130px;
+  }
+}

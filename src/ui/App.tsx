@@ -2,28 +2,35 @@ import { useEffect, useState } from 'react'
 import { stopAll, unlock } from '../lib/audio'
 import { applyUpdate } from '../lib/update'
 import { Icon } from './bits'
+import { Exam } from './exam/Exam'
+import { ExamSession } from './exam/ExamSession'
+import { MockExam } from './exam/mock/MockExam'
+import { MockList } from './exam/mock/MockList'
+import { StudySession } from './exam/StudySession'
 import { Life, LifePage, LifeReview } from './life/Life'
 import { Chart, Learn, Review } from './screens'
 import { Session, type Plan } from './Session'
 import { SongPage, Songs } from './songs/Songs'
 import { dayNumber, dueCards } from '../lib/srs'
+import type { StudyEx } from '../lib/study/exam'
 import type { LifeStep } from '../lib/study/life'
 import { getState, stagesDone, useStore } from '../lib/store'
 
 const TABS = [
   ['learn', '假名'],
+  ['exam', '檢定'],
   ['life', '生活'],
   ['song', '歌曲'],
   ['review', '複習'],
 ] as const
 type Tab = (typeof TABS)[number][0]
+type Page = { t: 'song' | 'scene' | 'step' | 'mock'; id: string } | { t: 'lifeDue'; list: LifeStep[] } | { t: 'examDue'; list: StudyEx[] }
 
 export function App() {
   const [tab, setTab] = useState<Tab>('learn')
   const [plan, setPlan] = useState<Plan | null>(null)
-  const [song, setSong] = useState<string | null>(null)
-  const [scene, setScene] = useState<string | null>(null)
-  const [lifeDue, setLifeDue] = useState<LifeStep[] | null>(null)
+  /** What fills the screen instead of the tabs. */
+  const [page, setPage] = useState<Page | null>(null)
   const [chart, setChart] = useState(false)
   const [unit, setUnit] = useState<string | null>(null)
   const state = useStore()
@@ -40,7 +47,7 @@ export function App() {
     stopAll()
     if (p.list.length) setPlan(p)
   }
-  const busy = plan !== null || song !== null || scene !== null || lifeDue !== null
+  const busy = plan !== null || page !== null
   // A new version waits until no lesson is running.
   useEffect(() => {
     if (!busy) applyUpdate()
@@ -52,15 +59,35 @@ export function App() {
     setPlan(null)
   }
   if (plan) return <Session plan={plan} onClose={close} />
-  if (song) return <SongPage id={song} start={start} onClose={() => setSong(null)} />
-  if (scene) return <LifePage id={scene} onClose={() => setScene(null)} />
-  if (lifeDue) return <LifeReview list={lifeDue} onClose={() => setLifeDue(null)} />
+  const back = () => setPage(null)
+  if (page?.t === 'song') return <SongPage id={page.id} start={start} onClose={back} />
+  if (page?.t === 'scene') return <LifePage id={page.id} onClose={back} />
+  if (page?.t === 'step') return <ExamSession id={page.id} onClose={back} />
+  if (page?.t === 'mock') return <MockExam id={page.id} onClose={back} />
+  if (page?.t === 'lifeDue') return <LifeReview list={page.list} onClose={back} />
+  if (page?.t === 'examDue') return <StudySession title="檢定複習" list={page.list} onClose={back} />
+  const open = (t: 'song' | 'scene' | 'step' | 'mock') => (id: string) => {
+    unlock()
+    stopAll()
+    setPage({ t, id })
+  }
   return (
     <div className="app">
       {tab === 'learn' && (chart ? <Chart start={start} onBack={() => setChart(false)} /> : <Learn start={start} picked={unit} setPicked={setUnit} onChart={() => setChart(true)} />)}
-      {tab === 'life' && <Life onOpen={setScene} />}
-      {tab === 'song' && <Songs onOpen={setSong} />}
-      {tab === 'review' && <Review start={start} onLife={setLifeDue} />}
+      {tab === 'exam' && (
+        <Exam
+          onOpen={open('step')}
+          mocks={(level) => (
+            <section>
+              <h2>模擬考</h2>
+              <MockList level={level} onOpen={open('mock')} />
+            </section>
+          )}
+        />
+      )}
+      {tab === 'life' && <Life onOpen={open('scene')} />}
+      {tab === 'song' && <Songs onOpen={open('song')} />}
+      {tab === 'review' && <Review start={start} onLife={(list) => setPage({ t: 'lifeDue', list })} onExam={(list) => setPage({ t: 'examDue', list })} />}
       <nav className="tabs">
         {TABS.map(([id, name]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (setTab(id), setChart(false))}>
