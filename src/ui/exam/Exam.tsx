@@ -31,7 +31,7 @@ export function Exam({ onOpen, mocks }: { onOpen: (step: string) => void; mocks?
       <header className="title">
         <h1>檢定</h1>
       </header>
-      <p>選一本御朱印帳。每學完一個單元蓋一個章，蓋滿 24 個就準備好了。</p>
+      <p>準備日檢（JLPT），先選一本御朱印帳。每學完一個單元蓋一個章，蓋滿 24 個就準備好了。</p>
       {!readsHiragana(s) && <Hint />}
       <GoalForm button="翻開第一頁" onDone={() => {}} />
     </div>
@@ -91,12 +91,17 @@ function Book({ level, onOpen, mocks }: { level: Level; onOpen: (step: string) =
         </div>
         {p && p.phase !== 'past' && (
           <div className="ex-today">
-            {p.left > 0 && p.days !== 0 && <Share done={p.today} share={p.share} />}
+            <Share p={p} />
             <p className="soft">{standing(p)}</p>
           </div>
         )}
+        {p && p.phase === 'mock' && p.days !== 0 && (
+          <button className="main" onClick={() => document.querySelector('.mk-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+            寫模擬考
+          </button>
+        )}
         {next ? (
-          <button className="main" onClick={() => onOpen(next.id)}>
+          <button className={p?.phase === 'mock' ? 'second' : 'main'} onClick={() => onOpen(next.id)}>
             {doStep(next)}
           </button>
         ) : failed ? (
@@ -141,10 +146,11 @@ function Book({ level, onOpen, mocks }: { level: Level; onOpen: (step: string) =
 
 /** How things stand, in one line. */
 function standing(p: Pace) {
+  if (p.days === 0) return '今天考試，加油！'
   const time = `一天大約 ${p.minutes} 分鐘`
   if (p.phase === 'free') return p.left ? `${time}，${Math.ceil(p.left / Math.max(1, p.share) / 30)} 個月左右學完。` : '課程學完了，現在寫模擬考。'
   if (p.phase === 'mock') return p.left ? '課程的時間用完了。先寫模擬考，再補最弱的一科。' : '課程學完了，現在寫模擬考。'
-  if (p.minutes > 120) return `每天要 ${p.minutes} 分鐘才學得完，太趕了。會的單元先考測驗跳過，或改考下一次。`
+  if (p.minutes > 120) return '剩下的天數學不完整本。先考單元測驗，跳過會的單元，或改考下一次。'
   if (p.ahead < 0) return `落後 ${-p.ahead} 步，${time}追得回來。`
   return p.ahead > 0 ? `比計畫多走了 ${p.ahead} 步，${time}。` : `跟得上計畫，${time}。`
 }

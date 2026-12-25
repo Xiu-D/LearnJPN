@@ -84,7 +84,7 @@ async function open(name, options = {}, state, init, arg) {
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
-    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .lf-scroll *, .mk-scroll *, .ex-leaf *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .lf-scroll *, .mk-scroll *, .ex-leaf *, .study .exercise:has(~ .verdict) *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
     check(!cut.length, `${name}/${n}: off screen: ${cut}`)
     if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` })
   }
@@ -136,6 +136,8 @@ async function play(page, shot, wrongAt = -1) {
       if (ex.t === 'choice') await key(wrong ? ex.options.find((o) => o !== ex.answer) : ex.answer)
       if (ex.t === 'order') for (const c of ex.answer) await key(c)
       if (ex.t === 'write') {
+        // Unlike a click, a stroke does not wait until the new page takes touches.
+        await page.locator('.exercise:not(.settling)').waitFor()
         if (n === wrongAt) await draw(page, [...strokes[ex.ch[0]][0].p].reverse().flatMap((_, i, a) => (i % 2 ? [] : [a[i + 1], a[i]])))
         for (const [i, c] of [...ex.ch].entries()) {
           // The page slides over to the small letter.

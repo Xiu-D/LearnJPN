@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { PLAN, unitPlan, type LevelData } from '../../lib/study/content'
 import { PASS, buildStep, levelSteps, nextStep, passUnit, type Step } from '../../lib/study/exam'
-import { pace } from '../../lib/study/plan'
+import { counts, pace, type Pace } from '../../lib/study/plan'
 import { finishStep, setStudy, useStudy } from '../../lib/study/store'
 import type { Level } from '../../lib/study/types'
 import { dayNumber } from '../../lib/srs'
@@ -56,11 +56,11 @@ function Play({ id, data, onNext, onClose }: { id: string; data: LevelData; onNe
     const failed = check && !stamped
     // After a failed check the unit's own steps are the way on, or once they are done the check itself.
     const next = failed ? levelSteps(data).find((s) => s.unit === step.unit && !(s.id in study.done)) : nextStep(study, data)
-    const on = next && (failed || next.id !== id) ? { name: next.id === id ? '再考一次' : `接著${doStep(next)}`, go: () => onNext(next.id) } : undefined
+    const on = next && (failed || next.id !== id) ? { name: next.id === id ? '再考一次' : next.unit === step.unit ? `接著${doStep(next)}` : `到「${unitPlan(next.unit)!.title}」${doStep(next)}`, go: () => onNext(next.id) } : undefined
     return (
       <Ending
         title={stamped ? `蓋到「${plan.title}」的章了` : failed ? '這次還沒蓋到章' : `${step.kind === 'grammar' ? '這項文法' : step.title.replace(/\d$/, '$& ')}完成`}
-        note={stamped ? `單元測驗答對 ${percent}%。` : failed ? `答對 ${percent}%，要 ${PASS}% 才蓋章。把下面這些看過，再來一次。` : r.percent < 100 ? `第一次作答，答對 ${percent}%。` : undefined}
+        note={stamped ? `單元測驗答對 ${percent}%。` : failed ? `答對 ${percent}%，要 ${PASS}% 才蓋章。把下面這些看過，再來一次。` : r.percent < 100 ? `一次就答對 ${percent}%。` : undefined}
         result={r}
         field={field}
         art={
@@ -76,7 +76,7 @@ function Play({ id, data, onNext, onClose }: { id: string; data: LevelData; onNe
         on={on}
         onClose={onClose}
       >
-        {p.share > 0 && <Share done={p.today} share={p.share} />}
+        <Share p={p} />
       </Ending>
     )
   }
@@ -84,11 +84,13 @@ function Play({ id, data, onNext, onClose }: { id: string; data: LevelData; onNe
 }
 
 /** Lamps for the day's steps; numbers alone once there are too many to hang. */
-export const Share = ({ done, share }: { done: number; share: number }) => (
+export const Share = ({ p }: { p: Pace }) => {
+  const { today: done, share } = p
+  if (!counts(p)) return null
+  return (
   <p className="ex-share">
-    <span>
-      今天 {done} / {share} 步
-    </span>
-    {share <= 6 && Array.from({ length: Math.max(share, Math.min(done, 6)) }, (_, i) => <Lantern key={i} lit={i < done} />)}
+    <span>{done > share ? `今天的份做完了，一共走了 ${done} 步` : `今天 ${done} / ${share} 步`}</span>
+    {share <= 6 && done <= share && Array.from({ length: share }, (_, i) => <Lantern key={i} lit={i < done} />)}
   </p>
-)
+  )
+}

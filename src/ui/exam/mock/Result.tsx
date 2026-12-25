@@ -112,7 +112,7 @@ export function Result({ mock, taken, fresh, onClose, onAgain }: { mock: Mock; t
         </div>
         {shown.length ? (
           <>
-            <p className="note">塗黑的是你的答案，紅圈是正確答案。點一題看說明。</p>
+            <p className="note">實心的是你的答案，紅圈是正確答案。點一題看說明。</p>
             {parts.map((part) => {
               const mine = shown.filter((x) => x.part === part)
               return (

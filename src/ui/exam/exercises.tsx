@@ -23,9 +23,17 @@ const useSayOnce = (text: string | null) => {
   }, [text])
   return mute
 }
+/** After the answer: the question and what was chosen, right above the verdict, wherever the text had been scrolled to. */
+const useKept = (done: boolean) => {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (done) box.current?.scrollIntoView({ block: 'end' })
+  }, [done])
+  return box
+}
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 /** Lets a long word shrink to stay on one line; readings may be wider than the kanji below them. */
-const fit = (jp: string) => ({ '--letters': Math.max(plain(jp).length, reading(jp).length * 0.55) }) as React.CSSProperties
+const fit = (jp: string, inKana = false) => ({ '--letters': inKana ? reading(jp).length : Math.max(plain(jp).length, reading(jp).length * 0.55) }) as React.CSSProperties
 const Next = ({ onClick }: { onClick: () => void }) => (
   <button className="main" onClick={onClick}>
     繼續
@@ -103,7 +111,7 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
             {ask === 'heard' && !done && !mute ? (
               <SayLine text={ex.sound} big />
             ) : inChinese || alone ? (
-              <strong className="ex-big" style={fit(q)}>
+              <strong className="ex-big" style={fit(q, ask === 'hyoki' && !done)}>
                 <Jp text={q} mark={false} hide={!done} spell={ask === 'hyoki' && !done} ruby={done || undefined} />
               </strong>
             ) : (
@@ -126,7 +134,7 @@ export function Pick({ ex, onAnswer }: Props<'pick'>) {
 /** Two columns while every option is short, else one below the other. `blind`: options that are read aloud show only their number, and which one is being read. */
 function Options({ list, jp, answer, picked, onPick, blind }: { list: string[]; jp: boolean; answer: number; picked: number | null; onPick: (i: number) => void; blind?: number }) {
   const letters = Math.max(...list.map((o) => (jp ? plain(o) : o).length))
-  const long = letters > (jp ? 8 : 7)
+  const long = letters > (jp ? 6 : 7)
   // {来|こ}られる and {来|き}られる are told apart by their readings alone.
   const twins = jp && new Set(list.map(plain)).size < list.length
   const hidden = blind !== undefined && picked === null
@@ -193,10 +201,21 @@ export function Pairs({ ex, onNext, onTap, onPair }: Props<'pairs'> & { /** Ever
         </Hang>
       </div>
       <Panel tall>
-        <div className="ex-pairs">
-          {column('jp', ex.pairs.map((_, i) => i))}
-          {column('zh', right)}
-        </div>
+        {over ? (
+          <ul className="ex-paired">
+            {ex.pairs.map((p) => (
+              <li key={p.jp}>
+                <Jp text={p.jp} />
+                <span>{p.zh}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="ex-pairs">
+            {column('jp', ex.pairs.map((_, i) => i))}
+            {column('zh', right)}
+          </div>
+        )}
         {over && <Next onClick={onNext} />}
       </Panel>
     </>
@@ -351,6 +370,7 @@ export function Text({ ex, onAnswer }: Props<'reading'>) {
   const { text, at, last } = ex
   const q = text.qs[at]!
   const [picked, setPicked] = useState<number | null>(null)
+  const box = useKept(picked !== null)
   const pick = (i: number) => {
     if (picked !== null) return
     setPicked(i)
@@ -373,7 +393,7 @@ export function Text({ ex, onAnswer }: Props<'reading'>) {
           )}
         </div>
       </div>
-      <div className="panel ex-question">
+      <div className="panel ex-question" ref={box}>
         <h3>
           {text.qs.length > 1 && (
             <small className="soft">
@@ -389,7 +409,7 @@ export function Text({ ex, onAnswer }: Props<'reading'>) {
   )
 }
 
-const LISTEN = { task: '聽完選出要做的事', point: '聽重點', say: '這時候怎麼說？', reply: '怎麼回答？' }
+const LISTEN = { task: '先聽問題，再聽接下來做什麼', point: '先聽問題，再抓住重點', say: '這時候怎麼說？', reply: '怎麼回答？' }
 /** Longest a line is waited for, should its sound never report its end. */
 const LONGEST = 20000
 
@@ -399,7 +419,8 @@ export function Listen({ ex, onAnswer }: Props<'listening'>) {
   /** For these the options are heard, not read. */
   const aloud = item.kind === 'say' || item.kind === 'reply'
   const answers = answerVoice(item)
-  const heard = [...item.lines.map((l) => ({ jp: l.jp, voice: l.who === 'b' ? ('b' as const) : ('a' as const) })), ...(item.q ? [{ jp: item.q, voice: 'a' as const }] : []), ...(aloud ? item.options : []).map((jp) => ({ jp, voice: answers }))]
+  const question = item.q ? [{ jp: item.q, voice: 'a' as const }] : []
+  const heard = [...(aloud ? [] : question), ...item.lines.map((l) => ({ jp: l.jp, voice: l.who === 'b' ? ('b' as const) : ('a' as const) })), ...question, ...(aloud ? item.options : []).map((jp) => ({ jp, voice: answers }))]
   const options = heard.length - item.options.length
   const [now, setNow] = useState<number | null>(null)
   const [mute, setMute] = useState(false)
@@ -428,6 +449,7 @@ export function Listen({ ex, onAnswer }: Props<'listening'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item])
   const done = picked !== null
+  const box = useKept(done)
   const pick = (i: number) => {
     if (done) return
     job.current++
@@ -473,7 +495,9 @@ export function Listen({ ex, onAnswer }: Props<'listening'>) {
         )}
       </div>
       <Panel>
-        <Options list={item.options} jp answer={item.answer} picked={picked} onPick={pick} blind={aloud && !mute ? (now !== null && now >= options ? now - options : -1) : undefined} />
+        <div ref={box}>
+          <Options list={item.options} jp answer={item.answer} picked={picked} onPick={pick} blind={aloud && !mute ? (now !== null && now >= options ? now - options : -1) : undefined} />
+        </div>
       </Panel>
     </>
   )

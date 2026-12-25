@@ -3,10 +3,10 @@ import { stopAll, unlock } from '../lib/audio'
 import { applyUpdate } from '../lib/update'
 import { Icon } from './bits'
 import { Exam } from './exam/Exam'
+import { ExamReview } from './exam/ExamReview'
 import { ExamSession } from './exam/ExamSession'
 import { MockExam } from './exam/mock/MockExam'
 import { MockList } from './exam/mock/MockList'
-import { StudySession } from './exam/StudySession'
 import { Life, LifePage, LifeReview } from './life/Life'
 import { Chart, Learn, Review } from './screens'
 import { Session, type Plan } from './Session'
@@ -65,7 +65,7 @@ export function App() {
   if (page?.t === 'step') return <ExamSession id={page.id} onClose={back} />
   if (page?.t === 'mock') return <MockExam id={page.id} onClose={back} />
   if (page?.t === 'lifeDue') return <LifeReview list={page.list} onClose={back} />
-  if (page?.t === 'examDue') return <StudySession title="檢定複習" list={page.list} onClose={back} />
+  if (page?.t === 'examDue') return <ExamReview list={page.list} onClose={back} />
   const open = (t: 'song' | 'scene' | 'step' | 'mock') => (id: string) => {
     unlock()
     stopAll()

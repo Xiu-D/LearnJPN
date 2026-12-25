@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { cue, unlock } from '../../lib/audio'
 import { loadNumbers, loadScenes } from '../../lib/study/content'
 import { PARTS, inkOn, lifeProgress, nextScene, partId, phraseSteps, replySteps, signSteps, wordSteps, type LifeStep, type Part } from '../../lib/study/life'
+import { lifeDue, lifeReview } from '../../lib/study/review'
 import { finishStep, useStudy } from '../../lib/study/store'
 import type { Scene } from '../../lib/study/types'
 import { Icon } from '../bits'
@@ -144,9 +145,11 @@ function ScenePage({ scene, onClose }: { scene: Scene; onClose: () => void }) {
           </li>
         ))}
       </ol>
-      <button className="main" onClick={() => open(next ?? 'talk')}>
-        {next ? `開始${PARTS.find(([p]) => p === next)![1]}` : '再演一次對話'}
-      </button>
+      <footer>
+        <button className="main" onClick={() => open(next ?? 'talk')}>
+          {next ? `開始${PARTS.find(([p]) => p === next)![1]}` : '再演一次對話'}
+        </button>
+      </footer>
     </main>
   )
 }
@@ -193,9 +196,16 @@ function Closing({ scene, part, percent, fresh, onHome, onOpen }: { scene: Scene
   )
 }
 
-/** Due words of everyday life; the list comes from buildLifeReview. */
-export const LifeReview = ({ list, onClose }: { list: LifeStep[]; onClose: () => void }) => {
-  const [percent, setPercent] = useState<number | null>(list.length ? null : 100)
+/** Due words of everyday life, round after round. */
+export const LifeReview = ({ list: first, onClose }: { list: LifeStep[]; onClose: () => void }) => {
+  const [list, setList] = useState(first)
+  const [percent, setPercent] = useState<number | null>(null)
+  const left = lifeDue(useStudy())
+  const more = async () => {
+    const next = await lifeReview()
+    if (next.length) setList(next), setPercent(null)
+    else onClose()
+  }
   if (percent === null)
     return <Rounds title="生活單字複習" color="#a8431f" steps={list} onClose={onClose} onDone={(p) => (cue('done'), setPercent(Math.round(p)))} />
   return (
@@ -204,12 +214,20 @@ export const LifeReview = ({ list, onClose }: { list: LifeStep[]; onClose: () =>
         <span className="lf-alone">
           <Fox mood="happy" />
         </span>
-        <h1>複習完成</h1>
-        <p>{percent === 100 ? '全部一次答對。' : `一次就答對 ${percent}%。答錯的字今天還會再出現。`}</p>
+        <h1>{left ? '這一輪複習完了' : '複習完成'}</h1>
+        <p>
+          {percent === 100 ? '全部一次答對。' : `一次就答對 ${percent}%。`}
+          {left > 0 && `今天還有 ${left} 題。`}
+        </p>
       </div>
       <div className="panel">
-        <button className="main" onClick={onClose}>
-          完成
+        {left > 0 && (
+          <button className="main" onClick={() => void more()}>
+            繼續複習
+          </button>
+        )}
+        <button className={left ? 'second' : 'main'} onClick={onClose}>
+          {left ? '先到這裡' : '完成'}
         </button>
       </div>
     </main>

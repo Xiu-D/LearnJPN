@@ -5,11 +5,10 @@ import { cue, phoneVoice, say, unlock } from '../lib/audio'
 import { buildLesson, buildReview, REVIEW_SIZE } from '../lib/lesson'
 import { canHear } from '../lib/speech'
 import { dayNumber, dueCards, mastery, type Skill } from '../lib/srs'
-import { LEVELS, loadLevel, loadScenes, wordItem } from '../lib/study/content'
-import { buildStudyReview, itemsOf, type StudyEx } from '../lib/study/exam'
-import { buildLifeReview, type LifeStep } from '../lib/study/life'
+import type { StudyEx } from '../lib/study/exam'
+import type { LifeStep } from '../lib/study/life'
 import { forgetMocks } from '../lib/study/mock'
-import { dropCards } from '../lib/study/store'
+import { examDue, examReview, lifeDue, lifeReview } from '../lib/study/review'
 import { fromBackup, getState, nextUnit, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
 import { Icon, SayButton, Sheet } from './bits'
 import { Fox } from './Fox'
@@ -260,7 +259,6 @@ export function Review({ start, onExam, onLife }: { start: Start; onExam: (list:
   const s = useStore()
   const today = dayNumber()
   const cards = [...Object.values(s.cards), ...Object.values(s.study.cards)]
-  const count = (kind: string) => Object.entries(s.study.cards).filter(([id, c]) => id.startsWith(kind) && c.due <= today).length
   const due = cards.filter((c) => c.due <= today).length
   const any = cards.length > 0
   const week = Array.from({ length: 7 }, (_, i) => ({ day: today - 6 + i, n: s.days[today - 6 + i] ?? 0 }))
@@ -270,31 +268,11 @@ export function Review({ start, onExam, onLife }: { start: Start; onExam: (list:
   const later = cards.map((c) => c.due).filter((d) => d > today)
   const nextIn = later.length ? Math.min(...later) - today : 0
   const go = (extra: boolean) => start({ title: extra ? '加強練習' : '今天的複習', list: buildReview(s.cards, today, Math.random, extra) })
+  const some = <T,>(list: T[], open: (list: T[]) => void) => (list.length ? open(list) : undefined)
   const piles = [
     { id: 'learn', name: '假名', n: dueCards(s.cards, today).length, go: () => go(false) },
-    {
-      id: 'exam',
-      name: '檢定',
-      n: LEVELS.reduce((n, l) => n + count(`${l}|`), 0),
-      go: async () => {
-        const levels = await Promise.all(LEVELS.filter((l) => count(`${l}|`)).map(loadLevel))
-        for (const d of levels) dropCards(d.level, (item) => itemsOf(d).has(item))
-        const list = buildStudyReview(getState().study.cards, today, levels)
-        if (list.length) onExam(list)
-      },
-    },
-    {
-      id: 'life',
-      name: '生活',
-      n: count('life|'),
-      go: async () => {
-        const scenes = await loadScenes('all')
-        const taught = new Set(scenes.flatMap((x) => x.words.map((w) => wordItem('life', w))))
-        dropCards('life', (item) => taught.has(item))
-        const list = buildLifeReview(getState().study.cards, today, scenes, Math.random, REVIEW_SIZE)
-        if (list.length) onLife(list)
-      },
-    },
+    { id: 'exam', name: '檢定', n: examDue(s.study), go: async () => some(await examReview(), onExam) },
+    { id: 'life', name: '生活', n: lifeDue(s.study), go: async () => some(await lifeReview(), onLife) },
   ] as const
   const first = piles.find((p) => p.n > 0)
   return (

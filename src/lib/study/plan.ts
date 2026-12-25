@@ -45,6 +45,8 @@ export interface Pace {
   ahead: number
   phase: 'free' | 'learn' | 'mock' | 'past'
 }
+/** Whether counting the day's steps helps: not in the weeks kept for mock exams, nor when there are more than anyone could do. */
+export const counts = (p: Pace) => (p.phase === 'free' || p.phase === 'learn') && p.minutes <= 120 && p.left + p.today > 0 && p.share > 0
 
 /** Steps left over days left. The last 3 weeks are kept for mock exams, or a quarter of the time when it is short. */
 export function pace(study: Study, today: number, data: LevelData): Pace {

@@ -293,10 +293,25 @@
 .lf-steps .icon {
   color: var(--soft);
 }
-.lf-home > .main {
+.lf-home {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: 0;
+}
+.lf-home > * {
+  flex: none;
+}
+.lf-home > ol:last-child {
+  margin-bottom: calc(var(--safe-b) + 18px);
+}
+.lf-home > footer {
   position: sticky;
-  bottom: calc(var(--safe-b) + 4px);
-  margin-top: 12px;
+  bottom: 0;
+  display: grid;
+  margin-top: auto;
+  padding: 10px 0 calc(var(--safe-b) + 16px);
+  background: var(--bg);
 }
 
 /* Rooms: a short curtain above, the counter below */
@@ -388,6 +403,8 @@
   line-height: 1.45;
   /* Breaks between phrases where the browser can. */
   word-break: auto-phrase;
+  /* A phrase wider than its bubble breaks all the same. */
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .lf ruby,
@@ -395,16 +412,17 @@
   ruby-align: center;
   word-break: keep-all;
 }
-.lf-cloths rt {
+.lf .lf-cloths rt {
   color: inherit;
 }
-rt {
+.lf rt,
+.lf-room rt {
   font-size: 0.5em;
   line-height: 1.1;
   color: var(--soft);
 }
-.option.right rt,
-.lf-goods rt {
+.lf-room .option.right rt,
+.lf-room .lf-goods rt {
   color: inherit;
 }
 .lf-room mark,
@@ -636,6 +654,9 @@ rt {
 .lf-line .kana {
   font-size: 1.95rem;
   line-height: 1.6;
+}
+.lf-line .kana:has(mark):has(rt) {
+  line-height: 1.85;
 }
 .lf-line p {
   font-size: 1.2rem;
@@ -1009,6 +1030,24 @@ rt {
   /* The sign, its reading and where it hangs matter more now than the answers nobody chose. */
   .lf-room .exercise:has(.lf-seen ~ .lf-after) :is(.ask, .option:not(.right, .wrong)) {
     display: none;
+  }
+  .lf-room .option:not(.right, .wrong) .lf-why,
+  .lf-room .exercise:has(.lf-after) .ask {
+    display: none;
+  }
+  /* What was heard, and what it means, before the reasons. */
+  .lf-room .exercise:has(.lf-why) .stage {
+    flex: none;
+  }
+  .lf-room .exercise:has(.lf-why) .ledge {
+    flex: 1 1 0;
+  }
+  .lf-room .lf-phrase {
+    gap: 8px;
+  }
+  .lf-room .lf-phrase .round-big {
+    width: 52px;
+    height: 52px;
   }
   .lf-room .stage {
     gap: 8px;

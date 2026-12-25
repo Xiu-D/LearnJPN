@@ -517,8 +517,14 @@ export interface Miss {
 export function missOf(ex: StudyEx): Miss | null {
   if (ex.t === 'pick') return { jp: ex.miss[0], zh: ex.miss[1], say: [ex.ask === 'form' ? ex.sound : ex.miss[0]] }
   if (ex.t === 'order') return { jp: ex.miss[0], zh: ex.miss[1], say: [ex.parts.join('')] }
-  if (ex.t === 'reading') return { jp: ex.text.qs[ex.at]!.q, zh: `短文「${ex.text.title}」` }
-  return ex.t === 'listening' ? { jp: ex.item.options[ex.item.answer]!, zh: '聽力', say: [ex.item.options[ex.item.answer]!, answerVoice(ex.item)] } : null
+  if (ex.t === 'reading') {
+    const q = ex.text.qs[ex.at]!
+    return { jp: q.q, zh: `答案：${q.options[q.answer]}` }
+  }
+  if (ex.t !== 'listening') return null
+  const { q, scene, options, answer } = ex.item
+  const right = options[answer]!
+  return q ? { jp: q, zh: `答案：${right}`, say: [right] } : { jp: right, zh: scene, say: [right, answerVoice(ex.item)] }
 }
 
 /** The same question after a mistake, its options in a new order. */

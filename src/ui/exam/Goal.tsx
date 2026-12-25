@@ -8,8 +8,8 @@ import type { Field } from './StudySession'
 
 /** Each level's book has its own cloth. */
 export const CLOTH: Record<Level, Field & { about: string }> = {
-  n5: { color: '#1d6a58', on: '#fff', about: '第一級，從自我介紹開始' },
-  n4: { color: '#2c4a86', on: '#fff', about: '日常對話，接在 N5 後面' },
+  n5: { color: '#1d6a58', on: '#fff', about: '最基礎的一級，從自我介紹開始' },
+  n4: { color: '#2c4a86', on: '#fff', about: '比 N5 進一級，日常對話' },
 }
 
 /** The closed book, with its title on a paper slip. */

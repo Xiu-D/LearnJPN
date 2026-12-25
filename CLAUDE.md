@@ -26,7 +26,7 @@ Teaches Japanese to Traditional Chinese readers, from kana to JLPT N4 and everyd
 |---|---|
 | a word or kana | `tools/voicevox.sh <folder>` in another terminal, `python tools/build_voice.py`, `python tools/check_audio.py`, then fonts; a new letter also needs `tools/build_strokes.py` |
 | a song in `tracks.json` | `node tools/check_videos.mjs` (needs YouTube; also runs in the simulator job), then as for a word |
-| `content/exam`, `content/life` | `node tools/check_study.mjs [part of a file name]`, then `python tools/build_lines.py`, `python tools/check_lines.py` with the voice engine running, then fonts |
+| `content/exam`, `content/life` | `node tools/check_study.mjs [part of a file name]`, then `python tools/build_lines.py`, `python tools/check_lines.py` with the voice engine running (`build_lines.py --again <ids>` for clips it calls hoarse), then fonts |
 | a sound effect | `python tools/build_sfx.py`, then `python tools/check_audio.py` |
 | any visible text | `python tools/build_fonts.py <folder>`; each tool's docstring says where its input comes from |
 
@@ -42,6 +42,9 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - File names in `public/` stay plain ASCII: signing tools on Windows can fail on others.
 - At a low pitch and before a silence the voice sinks into a creak that learners hear as phlegm, though a speech recogniser does not mind it. `tools/build_voice.py` therefore cuts every clip from running speech, a little higher than the voice's own middle; `tools/check_audio.py` measures hoarseness.
 - The voices are VOICEVOX:WhiteCUL and, for the other person in dialogues, VOICEVOX:雀松朱司. Their terms require those credits wherever the clips are used: keep them in Settings and README.
+- Two taps in quick succession: the second must not act on the page that has just appeared (`useSettling`).
+- While the microphone is open nothing may be played: it would be taken for the learner.
+- `matchLine` (`study/life.ts`) praises a spoken sentence only when no number, no negation and no other word was changed; a part left out is fine.
 - An answer's effect is heard first and the word after it: call `cue` and `say` in the same tap and `src/lib/audio.ts` puts them in order.
 - iOS audio: `audioSession` must go back to `playback` after recording, or sound comes from the earpiece.
 - JLPT: there is no official word or grammar list, and nothing may be taken from past papers or official samples. Every question is our own; have someone who did not write a question answer it blind before it ships.

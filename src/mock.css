@@ -153,6 +153,9 @@
   color: var(--soft);
   user-select: none;
 }
+.mk ruby {
+  white-space: nowrap;
+}
 .mk-jp mark {
   background: none;
   color: inherit;
@@ -550,8 +553,9 @@ button.mk-slot::after {
   border-radius: 8px;
   background: var(--shu);
   color: #fff;
-  font-size: 1.9rem;
+  font-size: 1.75rem;
   line-height: 1.05;
+  white-space: nowrap;
   writing-mode: vertical-rl;
   transform: rotate(-6deg);
 }
