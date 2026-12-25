@@ -43,8 +43,13 @@ RATE = "40k"
 VOICES = {"a": (voice.VOICE, 0.12, {}), "b": (52, 0.0, {"lowest": 75, "highest": 300, "window": 0.05})}
 SPEED = {"word": 0.86, "line": 0.9, "exam": 0.97}
 
-# Accents of words the engine reads otherwise in some places, by spelling and reading: after which mora the pitch falls, 0 for not at all.
-ACCENT = {}
+# Words the engine gets wrong even in kana, by spelling and reading, in its own notation: ' is where the pitch falls.
+SAID = {("林", "りん"): "リ'ン", ("林", "リン"): "リ'ン", ("陳", "ちん"): "チ'ン", ("黄", "こう"): "コ'オ", ("十分", "じゅっぷん"): "ジュ'ップン", ("何分", "なんぷん"): "ナ'ンプン",
+        ("船便", "ふなびん"): "フナビン'", ("両替所", "りょうがえじょ"): "リョオガエジョ'", ("二名様", "にめいさま"): "ニ'メエサマ", ("38", "さんはち"): "サンハ'チ",
+        ("101号室", "いちまるいちごうしつ"): "イチマルイチゴ'オシツ", ("203号室", "にまるさんごうしつ"): "ニイマルサンゴ'オシツ",
+        ("305号室", "さんまるごごうしつ"): "サンマルゴゴ'オシツ", ("407号室", "よんまるななごうしつ"): "ヨンマルナナゴ'オシツ"}
+# Accents only: after which mora the pitch falls, 0 for not at all.
+ACCENT = {("日本人", "にほんじん"): 4, ("搭乗口", "とうじょうぐち"): 5, ("四", "よん"): 1, ("十", "とお"): 1, ("表", "おもて"): 3}
 
 
 # ---------------------------------------------------------------- what the engine is asked to read
@@ -103,6 +108,11 @@ def moras_at(phrases):
 
 def set_accents(pieces, phrases):
     changed, at, where = False, 0, moras_at(phrases)
+    for p in phrases:
+        # 10分 falls after ジュ, not after the silent ッ.
+        if 1 < p["accent"] < len(p["moras"]) and p["moras"][p["accent"] - 1]["vowel"] == "cl":
+            p["accent"] -= 1
+            changed = True
     for written, read, _ in pieces:
         n = len(re.findall("[ぁ-ゖァ-ヺー]", read))
         if (written, read) in ACCENT and at < len(where):
@@ -153,17 +163,21 @@ def phrases_for(text, speaker):
         if set_accents(part, phrases):
             numbers = True
         if out and not part[0][2] and part[0][0] not in "、。" and out[-1].pop("number", 0):
-            # です or a particle joins the number before it.
+            # です or a particle joins the word before it.
             first = phrases.pop(0)
+            word, tail = out[-1]["moras"], first["accent"] if len(first["moras"]) > 1 else 1
+            if out[-1]["accent"] == len(word):
+                out[-1]["accent"] += tail
             out[-1] |= {"moras": out[-1]["moras"] + first["moras"], "pause_mora": first["pause_mora"], "is_interrogative": first["is_interrogative"]}
         out.extend(phrases), given.extend(g), wrong.extend(part[i][:2] for i in w)
 
     for p in pieces:
-        if is_digits(*p[:2]):
+        kana = SAID.get(p[:2]) or (digits(p[1]) if is_digits(*p[:2]) else "")
+        if kana:
             if part:
                 add(part)
             part, numbers = [], True
-            out.extend(json.loads(ask("accent_phrases", text=digits(p[1]), is_kana="true", speaker=speaker)))
+            out.extend(json.loads(ask("accent_phrases", text=kana, is_kana="true", speaker=speaker)))
             out[-1]["number"] = 1
         else:
             part.append(p)
@@ -275,7 +289,7 @@ def say(job):
 
 def recipe(job):
     """Changes when the clip would come out differently."""
-    fixed = [f"{k}{v}" for k, v in ACCENT.items() if f"{{{k[0]}|{k[1]}}}" in job["text"]]
+    fixed = [f"{k}{v}" for k, v in [*ACCENT.items(), *SAID.items()] if f"{{{k[0]}|{k[1]}}}" in job["text"]]
     return f"{crc32(repr((VERSION, RATE, job['voice'], job['kind'], job['text'], fixed)).encode()):08x}"
 
 
