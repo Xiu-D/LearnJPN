@@ -27,6 +27,7 @@
 }
 .jp ruby,
 .zh ruby {
+  ruby-align: center;
   white-space: nowrap;
 }
 /* Wood and paper stay light in the dark. */
@@ -159,7 +160,6 @@
 }
 .ex-sentence {
   font-size: 1.35rem;
-  text-wrap: pretty;
 }
 .ex-zh {
   font-size: 1.3rem;
@@ -178,10 +178,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.ex-line p,
-.ex-text p {
-  text-wrap: pretty;
 }
 .ex-line p {
   flex: 1;
@@ -378,6 +374,9 @@
 .ex-pattern .jp {
   font-size: 1.8rem;
   line-height: 1.4;
+}
+.ex-leaf .mean {
+  text-wrap: pretty;
 }
 .ex-form {
   padding: 6px 14px;

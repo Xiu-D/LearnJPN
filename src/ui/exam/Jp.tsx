@@ -1,32 +1,37 @@
 import { Fragment } from 'react'
 import { sayLine } from '../../lib/audio'
-import { pieces, plain, type Piece, type Voice } from '../../lib/study/ruby'
+import { phrases, type Phrase } from '../../lib/study/phrases'
+import { pieces, plain, type Voice } from '../../lib/study/ruby'
 import { useStudy } from '../../lib/study/store'
 import { Icon } from '../bits'
 
-const Bit = ({ text, read }: Omit<Piece, 'mark'>) =>
-  read ? (
-    <ruby>
-      {text}
-      <rt>{read}</rt>
-    </ruby>
-  ) : (
-    text.split('＿').map((s, i) => (
-      <Fragment key={i}>
-        {i > 0 && <span className="ex-gap" role="img" aria-label="空格" />}
-        {s}
-      </Fragment>
-    ))
-  )
+const Bit = ({ text, read, open }: Omit<Phrase, 'mark'>) => (
+  <>
+    {open && <wbr />}
+    {read ? (
+      <ruby>
+        {text}
+        <rt>{read}</rt>
+      </ruby>
+    ) : (
+      text.split('＿').map((s, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="ex-gap" role="img" aria-label="空格" />}
+          {s}
+        </Fragment>
+      ))
+    )}
+  </>
+)
 
 /** Japanese from content/exam and content/life. `hide` leaves out the readings of the marked part, `spell` writes it in kana. */
 export function Jp({ text, ruby, mark = true, hide, spell }: { text: string; ruby?: boolean; mark?: boolean; hide?: boolean; spell?: boolean }) {
   const on = useStudy().ruby
   const show = ruby ?? on
-  const all = pieces(text)
+  const all = phrases(pieces(text))
   const from = all.findIndex((p) => p.mark)
-  const bare = (p: Piece) => (p.mark && spell ? { text: p.read ?? p.text } : show && !(p.mark && hide) ? { text: p.text, read: p.read } : { text: p.text })
-  const bits = (list: Piece[]) => list.map((p, i) => <Bit key={i} {...bare(p)} />)
+  const bare = ({ text, read, mark, open }: Phrase) => (mark && spell ? { text: read ?? text, open } : { text, open, read: show && !(mark && hide) ? read : undefined })
+  const bits = (list: Phrase[]) => list.map((p, i) => <Bit key={i} {...bare(p)} />)
   if (!mark || from < 0)
     return (
       <span className="kana jp" lang="ja">

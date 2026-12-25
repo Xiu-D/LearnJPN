@@ -241,6 +241,14 @@ small {
 .kana {
   font-family: Klee, 'YuKyokasho', 'Hiragino Maru Gothic ProN', Huninn, sans-serif;
 }
+/* Lines break where lib/study/phrases.ts allows it; a phrase wider than its box breaks all the same.
+   No text-wrap: pretty here: Safari then breaks too early where there are readings. */
+.jp,
+.lf-jp,
+.mk-jp {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .soft,
 .legend {
   color: var(--soft);
@@ -734,6 +742,17 @@ small {
   flex: 1;
   min-height: 0;
   display: flex;
+}
+/* What scrolls by must not mix with the clock of the phone. */
+.learn::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: var(--safe-t);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 .mountain {
   overflow-x: hidden;

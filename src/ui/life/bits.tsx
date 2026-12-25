@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { sayLine, stopAll } from '../../lib/audio'
 import { inkOn, type LineGrade } from '../../lib/study/life'
+import { phrases } from '../../lib/study/phrases'
 import { pieces, type Voice } from '../../lib/study/ruby'
 import { setStudy, useStudy } from '../../lib/study/store'
 import type { Scene } from '../../lib/study/types'
@@ -9,17 +10,21 @@ import type { Mood } from '../Fox'
 
 export const lookOf = (color: string) => ({ '--field': color, '--on': inkOn(color) }) as React.CSSProperties
 
-const Pieces = ({ text, ruby }: { text: string; ruby: boolean }) => {
-  const list = pieces(text)
-  const one = (p: (typeof list)[number], i: number) =>
-    p.read && ruby ? (
-      <ruby key={i} lang="ja">
-        {p.text}
-        <rt>{p.read}</rt>
-      </ruby>
-    ) : (
-      p.text
-    )
+const Pieces = ({ text, ruby, ja }: { text: string; ruby: boolean; ja?: boolean }) => {
+  const list = ja ? phrases(pieces(text)) : pieces(text).map((p) => ({ ...p, open: false }))
+  const one = (p: (typeof list)[number], i: number) => (
+    <Fragment key={i}>
+      {p.open && <wbr />}
+      {p.read && ruby ? (
+        <ruby lang="ja">
+          {p.text}
+          <rt>{p.read}</rt>
+        </ruby>
+      ) : (
+        p.text
+      )}
+    </Fragment>
+  )
   const from = list.findIndex((p) => p.mark)
   if (from < 0) return <>{list.map(one)}</>
   const to = list.findLastIndex((p) => p.mark) + 1
@@ -34,7 +39,7 @@ const Pieces = ({ text, ruby }: { text: string; ruby: boolean }) => {
 /** Japanese with its readings above, when they are switched on. */
 export const Jp = ({ text, className = '' }: { text: string; className?: string }) => (
   <span lang="ja" className={`kana lf-jp ${className}`}>
-    <Pieces text={text} ruby={useStudy().ruby} />
+    <Pieces ja text={text} ruby={useStudy().ruby} />
   </span>
 )
 /** Chinese, which may quote Japanese in braces. */

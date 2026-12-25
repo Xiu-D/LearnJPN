@@ -143,7 +143,6 @@
   font-size: 1.3rem;
   line-height: 2;
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 .mk-jp rt,
 .mk-scene rt,
@@ -154,6 +153,7 @@
   user-select: none;
 }
 .mk ruby {
+  ruby-align: center;
   white-space: nowrap;
 }
 .mk-jp mark {

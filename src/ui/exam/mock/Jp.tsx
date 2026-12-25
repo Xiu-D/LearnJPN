@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { GAP } from '../../../lib/study/mock'
-import { pieces, type Piece } from '../../../lib/study/ruby'
+import { phrases, type Phrase } from '../../../lib/study/phrases'
+import { pieces } from '../../../lib/study/ruby'
 import { useStudy } from '../../../lib/study/store'
 
 /** Where readings may stand: everywhere, not over the part in [ ], or nowhere. The learner can turn them all off. */
@@ -10,7 +11,13 @@ export type Readings = 'all' | 'rest' | 'none'
 export function Jp({ text, readings = 'all', slot }: { text: string; readings?: Readings; slot?: (n: number, star: boolean) => React.ReactNode }) {
   const { ruby } = useStudy()
   let slots = 0
-  const piece = (p: Piece, i: number) => {
+  const piece = (p: Phrase, i: number) => (
+    <Fragment key={i}>
+      {p.open && <wbr />}
+      {bare(p, i)}
+    </Fragment>
+  )
+  const bare = (p: Phrase, i: number) => {
     if (GAP.test(p.text))
       return (
         <span key={i} className="mk-num">
@@ -32,8 +39,8 @@ export function Jp({ text, readings = 'all', slot }: { text: string; readings?: 
     })
   }
   // The marked part is underlined as one.
-  const runs: { mark: boolean; list: Piece[] }[] = []
-  for (const p of pieces(text)) (runs.at(-1)?.mark === p.mark ? runs.at(-1)! : (runs.push({ mark: p.mark, list: [] }), runs.at(-1)!)).list.push(p)
+  const runs: { mark: boolean; list: Phrase[] }[] = []
+  for (const p of phrases(pieces(text))) (runs.at(-1)?.mark === p.mark ? runs.at(-1)! : (runs.push({ mark: p.mark, list: [] }), runs.at(-1)!)).list.push(p)
   return (
     <span lang="ja" className="kana mk-jp">
       {runs.map((r, i) => (r.mark ? <mark key={i}>{r.list.map(piece)}</mark> : <span key={i}>{r.list.map(piece)}</span>))}

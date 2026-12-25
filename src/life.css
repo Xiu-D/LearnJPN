@@ -401,11 +401,6 @@
 /* Text */
 .lf-jp {
   line-height: 1.45;
-  /* Breaks between phrases where the browser can. */
-  word-break: auto-phrase;
-  /* A phrase wider than its bubble breaks all the same. */
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
 }
 .lf ruby,
 .lf-room ruby {
@@ -440,6 +435,9 @@
 .lf-asked {
   font-size: 1.6rem;
   line-height: 1.4;
+}
+.lf-asked .lf-when {
+  font-size: 1rem;
 }
 .lf-asked .kana {
   font-size: 2.3rem;
@@ -565,7 +563,7 @@
   flex: 0 1 auto;
   overflow-y: auto;
 }
-.lf-room .exercise:has(.lf-why) .buddy {
+.lf-room .exercise:is(:has(.lf-why), :has(.lf-asked)) .buddy {
   display: none;
 }
 .lf-ok {
