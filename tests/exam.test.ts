@@ -44,7 +44,8 @@ describe('steps', () => {
 })
 
 describe('questions', () => {
-  const all = (level: 'n5' | 'n4') => levelSteps(data[level]).flatMap((s, i) => buildStep(s, data[level], chance(i + 1)))
+  const built = LEVELS.map((level) => levelSteps(data[level]).flatMap((s, i) => buildStep(s, data[level], chance(i + 1))))
+  const all = (level: 'n5' | 'n4') => built[LEVELS.indexOf(level)]!
   it('always have one right answer among different ones', () => {
     for (const level of LEVELS)
       for (const e of all(level)) {

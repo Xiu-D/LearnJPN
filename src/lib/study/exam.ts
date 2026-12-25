@@ -185,7 +185,8 @@ const SYNONYMS = [
   '見る 見物する',
   'あげる やる',
 ].map((g) => new Set(g.split(' ')))
-const synonyms = (a: string, b: string) => SYNONYMS.some((g) => g.has(a) && g.has(b))
+const synonymsOf = memo((w) => SYNONYMS.filter((g) => g.has(w)))
+const synonyms = (a: string, b: string) => synonymsOf(a).some((g) => g.has(b))
 export const clash = (a: StudyWord, b: StudyWord) => written(a.jp) === written(b.jp) || read(a.jp) === read(b.jp) || sameMeaning(a.zh, b.zh) || synonyms(written(a.jp), written(b.jp))
 
 const isVerb = (w: StudyWord) => w.pos?.startsWith('動') ?? false
@@ -205,7 +206,8 @@ export function near(w: StudyWord, pool: Pooled[], n: number, rng: Rng): StudyWo
   const rank = ({ word, unit: u }: Pooled) =>
     (word.pos === w.pos || (isVerb(word) && isVerb(w)) ? 4 : 0) + (unit !== undefined && u === unit ? 2 : 0) + (Math.abs(word.zh.length - w.zh.length) < 2 ? 1 : 0)
   const out: StudyWord[] = []
-  for (const { word } of shuffle(pool, rng).sort((a, b) => rank(b) - rank(a))) if (out.length < n && !clash(word, w) && !out.some((o) => clash(o, word))) out.push(word)
+  const ranked = shuffle(pool, rng).map((p) => ({ word: p.word, rank: rank(p) }))
+  for (const { word } of ranked.sort((a, b) => b.rank - a.rank)) if (out.length < n && !clash(word, w) && !out.some((o) => clash(o, word))) out.push(word)
   return out
 }
 
