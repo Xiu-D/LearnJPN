@@ -4,7 +4,7 @@ import { LEVELS, TRACKS, isKnown, kanaOfSong, trackOf, type Track } from '../../
 import { parseLyrics } from '../../lib/songs-lyrics'
 import { useNotes, type SongNotes } from '../../lib/songs-store'
 import { NO_SONG, useStore, type State } from '../../lib/store'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import type { Plan } from '../Session'
 import { Lantern, View as Hills } from '../shrine'
 import { Catch } from './Catch'
@@ -100,6 +100,7 @@ export function SongPage({ id, start, onClose }: { id: string; start: (p: Plan) 
 function Home({ track, open, onClose }: { track: Track; open: (v: View) => void; onClose: () => void }) {
   const s = useStore()
   const p = progress(s, track)
+  const settling = useSettling(null)
   const notes = useNotes(track.id)
   const kana = useMemo(() => kanaOfSong(track), [track])
   const known = kana.filter((c) => isKnown(s.cards, c)).length
@@ -115,7 +116,7 @@ function Home({ track, open, onClose }: { track: Track; open: (v: View) => void;
   ]
   const next = steps.find((x) => (x.view === 'title' ? !p.title : x.view === 'catch' ? !p.best : x.view === 'quiz' ? !p.quiz : false)) ?? steps[2]!
   return (
-    <main className="screen sg-home" style={lookOf(track)}>
+    <main className={`screen sg-home ${settling}`} style={lookOf(track)}>
       {/* The whole top is the record's sleeve. */}
       <header className="sg-top">
         <Obi track={track} />

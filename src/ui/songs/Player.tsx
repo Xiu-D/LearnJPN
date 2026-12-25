@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { cue, stopAll } from '../../lib/audio'
 import { clock, type Track } from '../../lib/songs'
 import { openVideo, type Phase, type Trouble, type Video } from '../../lib/video'
-import { Cheer, Icon } from '../bits'
+import { Cheer, Icon, useSettling } from '../bits'
 import { Fox, type Mood } from '../Fox'
 import { Party } from '../Session'
 import { Lantern, View } from '../shrine'
@@ -174,8 +174,9 @@ export function Nudge({ playing, on }: { playing: Playing; on: boolean }) {
 }
 
 export function Bar({ track, title, onBack, children }: { track: Track; title?: string; onBack: () => void; children?: React.ReactNode }) {
+  const settling = useSettling(null)
   return (
-    <header className="session-top beam sg-bar">
+    <header className={`session-top beam sg-bar ${settling}`}>
       <button className="round round-clear" aria-label={`回到${track.title}`} onClick={onBack}>
         <Icon name="back" />
       </button>
@@ -209,8 +210,8 @@ export function useStreak() {
   return { cheer, react, calm, restart: () => ((run.current = 0), calm()) }
 }
 
-/** The gate a lesson is held under, for the parts of a song without a video. */
-export function Frame({ track, title, end, onBack, cheer, foot, children }: { track: Track; title: string; end?: React.ReactNode; onBack: () => void; cheer: ReturnType<typeof useStreak>['cheer']; foot?: React.ReactNode; children: React.ReactNode }) {
+/** The gate a lesson is held under, for the parts of a song without a video. `settling` is the class of useSettling. */
+export function Frame({ track, title, end, onBack, cheer, settling, foot, children }: { track: Track; title: string; end?: React.ReactNode; onBack: () => void; cheer: ReturnType<typeof useStreak>['cheer']; settling: string; foot?: React.ReactNode; children: React.ReactNode }) {
   const { streak, mood, beat } = cheer
   const size = mood !== 'happy' || !streak ? 0 : streak % 10 === 0 ? 3 : streak % 5 === 0 ? 2 : streak === 3 ? 1 : 0
   return (
@@ -221,7 +222,7 @@ export function Frame({ track, title, end, onBack, cheer, foot, children }: { tr
       </Bar>
       {size > 0 && <Party key={beat} size={size} />}
       <Cheer value={cheer}>
-        <div className="exercise">{children}</div>
+        <div className={`exercise ${settling}`}>{children}</div>
       </Cheer>
       {foot}
     </main>

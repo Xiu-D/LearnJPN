@@ -36,7 +36,7 @@ export interface Option {
   pic?: string
   /** A number as it is written on a tag or a clock. */
   show?: string
-  /** Shown once answered; without one, a right answer moves on by itself. */
+  /** Shown once answered. */
   why?: Zh
 }
 export type LifeStep =

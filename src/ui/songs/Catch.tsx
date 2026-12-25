@@ -3,7 +3,7 @@ import { cue, say } from '../../lib/audio'
 import { clock, hands, moment, type SongWord, type Track } from '../../lib/songs'
 import { notesOf, setNotes, useNotes } from '../../lib/songs-store'
 import { NO_SONG, getState, songDone } from '../../lib/store'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import { Burst, Lantern } from '../shrine'
 import { Bar, Nudge, Slow, SongMap, Status, VideoBox, useLoop, useVideo, type Playing } from './Player'
 import { lookOf } from './Sleeve'
@@ -93,6 +93,8 @@ function Listen({ track, playing, caught, onCatch, onDone }: { track: Track; pla
   const sets = useMemo(() => hands(track.words), [track])
   const [at, setAt] = useState(0)
   const [early, setEarly] = useState(false)
+  const settling = useSettling(null)
+  const dealt = useSettling(at)
   const turning = useRef(0)
   const left = (set: SongWord[], but?: SongWord) => set.filter((w) => !(w.kana in caught) && w !== but).length
   useEffect(() => () => clearTimeout(turning.current), [])
@@ -109,10 +111,10 @@ function Listen({ track, playing, caught, onCatch, onDone }: { track: Track; pla
     }
   }
   return (
-    <section className="sg-deck">
+    <section className={`sg-deck ${settling}`}>
       <Status playing={playing} caught={Object.keys(caught).length}>聽到哪個字，就拍哪張牌。</Status>
       {early && !playing.moving && <p className="sr-only" role="alert">影片播放時才能抓字。</p>}
-      <ul className="sg-hand" key={at}>
+      <ul className={`sg-hand ${dealt}`} key={at}>
         {sets[at]!.map((w) => {
           const t = caught[w.kana]
           return (
@@ -148,8 +150,9 @@ function Replay({ track, playing, taps, round, active, onPlay, onAgain }: { trac
   const mine = track.words.filter((w) => w.kana in taps)
   const missing = track.words.filter((w) => !(w.kana in taps))
   const n = round ? Object.keys(round.caught).length : 0
+  const settling = useSettling(null)
   return (
-    <section className="sg-deck sg-replay">
+    <section className={`sg-deck sg-replay ${settling}`}>
       <div className="sg-foot">
         <p className="sg-sum" role="status">
           {round ? (

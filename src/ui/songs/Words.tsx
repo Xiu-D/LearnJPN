@@ -3,7 +3,7 @@ import { KANA, kanaIn } from '../../data/course'
 import { say } from '../../lib/audio'
 import { LEARN_SIZE, isKnown, kanaOfSong, letterNotes, missingLesson, type Track } from '../../lib/songs'
 import { useStore } from '../../lib/store'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import type { Plan } from '../Session'
 import { Bar } from './Player'
 import { lookOf } from './Sleeve'
@@ -13,12 +13,13 @@ export function Words({ track, start, onBack }: { track: Track; start: (p: Plan)
   const { cards } = useStore()
   const all = useMemo(() => kanaOfSong(track), [track])
   const notes = useMemo(() => letterNotes(track), [track])
+  const settling = useSettling(null)
   const missing = all.filter((c) => !isKnown(cards, c)).length
   const known = all.length - missing
   return (
     <main className="sg-stage sg-paper" style={lookOf(track)}>
       <Bar track={track} title="認字" onBack={onBack} />
-      <div className="sg-scroll">
+      <div className={`sg-scroll ${settling}`}>
         <section className="sg-known">
           <p>
             {missing ? (

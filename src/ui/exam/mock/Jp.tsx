@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment } from 'react'
 import { GAP } from '../../../lib/study/mock'
 import { phrases, type Phrase } from '../../../lib/study/phrases'
 import { pieces } from '../../../lib/study/ruby'
 import { useStudy } from '../../../lib/study/store'
+import { useDialog } from '../../bits'
 
 /** Where readings may stand: everywhere, not over the part in [ ], or nowhere. The learner can turn them all off. */
 export type Readings = 'all' | 'rest' | 'none'
@@ -65,14 +66,9 @@ export function Zh({ text }: { text: string }) {
 
 /** A question that has to be answered first. The first button is the safe one. */
 export function Ask({ title, children, stay, go, onStay, onGo, danger = true }: { title: string; children?: React.ReactNode; stay: string; go: string; onStay: () => void; onGo: () => void; danger?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    return () => d.close()
-  }, [])
+  const { ref, settling } = useDialog()
   return (
-    <dialog ref={ref} className="mk-ask" aria-label={title} onCancel={(e) => (e.preventDefault(), onStay())}>
+    <dialog ref={ref} className={`mk-ask ${settling}`} aria-label={title} onCancel={(e) => (e.preventDefault(), onStay())}>
       <h2>{title}</h2>
       {children}
       <button className="main" onClick={onStay}>

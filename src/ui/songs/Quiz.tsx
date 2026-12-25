@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cue, say, stopAll } from '../../lib/audio'
 import { buildQuiz, type Question, type Track } from '../../lib/songs'
 import { notesOf } from '../../lib/songs-store'
 import { answered, getState, songDone, tailsOf } from '../../lib/store'
-import { SayButton } from '../bits'
+import { SayButton, useSettling } from '../bits'
 import { Hang, Panel } from '../exercises'
 import { Fox } from '../Fox'
 import { Party } from '../Session'
@@ -25,12 +25,11 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
   const [ok, setOk] = useState<boolean | null>(null)
   const [missed, setMissed] = useState<string[]>([])
   const { cheer, react, calm, restart } = useStreak()
-  const timer = useRef(0)
   const q = list[at]
-  useEffect(() => () => (clearTimeout(timer.current), stopAll()), [])
+  const settling = useSettling(`${at} ${ok !== null}`)
+  useEffect(() => stopAll, [])
 
   const next = () => {
-    clearTimeout(timer.current)
     setOk(null)
     calm()
     setAt(at + 1)
@@ -39,15 +38,12 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
       songDone(track.id, (p) => ({ quiz: Math.max(p.quiz, Math.round((100 * (list.length - missed.length)) / list.length)) }))
     }
   }
-  const nextRef = useRef(next)
-  nextRef.current = next
   const answer = (right: boolean) => {
     if (ok !== null || !q) return
     react(right)
     answered(null, right)
     setOk(right)
-    if (right) timer.current = window.setTimeout(() => nextRef.current(), 1300)
-    else setMissed([...missed, q.word.kana])
+    if (!right) setMissed([...missed, q.word.kana])
   }
 
   if (!q)
@@ -65,7 +61,7 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
             {list.length} 題答對 {list.length - missed.length} 題
           </h1>
         </div>
-        <div className="panel">
+        <div className={`panel ${settling}`}>
           {missed.length > 0 && (
             <>
               <p>這些再多看一眼：</p>
@@ -106,6 +102,7 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
       title="小考"
       onBack={onBack}
       cheer={cheer}
+      settling={settling}
       end={
         <span className="sg-count">
           <b>{at + 1}</b> / {list.length}
@@ -113,7 +110,7 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
       }
       foot={
         ok !== null && (
-          <footer className={`verdict ${ok ? 'verdict-ok' : ''}`} role="status">
+          <footer className={`verdict ${ok ? 'verdict-ok' : ''} ${settling}`} role="status">
             <p>
               <strong>{ok ? '答對了' : '再記一次'}</strong>
               {ok ? (
@@ -124,7 +121,7 @@ export function Quiz({ track, onBack, onSong }: { track: Track; onBack: () => vo
                 </span>
               )}
             </p>
-            <button className="main" onClick={next}>
+            <button className="main" onClick={next} ref={(b) => b?.focus({ preventScroll: true })}>
               繼續
             </button>
           </footer>

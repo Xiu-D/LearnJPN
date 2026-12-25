@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { sayLine, stopAll } from '../../../lib/audio'
 import { FULL, LEAST, NAMES, PASS, SKILLS, itemsOf, percent, scoreOf, scriptOf, sectionOf, toPractise, type Item, type Taken } from '../../../lib/study/mock'
 import type { Mock, Question } from '../../../lib/study/types'
-import { Icon, Sheet } from '../../bits'
+import { Icon, Sheet, useSettling } from '../../bits'
 import { Fox } from '../../Fox'
 import { Bubbles, Jp, Zh } from './Jp'
 
@@ -14,12 +14,13 @@ export function Result({ mock, taken, fresh, onClose, onAgain }: { mock: Mock; t
   const wrong = items.filter((x) => answers[x.key] !== x.q.answer)
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<Item | null>(null)
+  const settling = useSettling(null)
   const shown = all ? items : wrong
   const short = score.total === null ? 0 : PASS[mock.level] - score.total
   const names = taken.todo.map((id) => NAMES[id]).join('、')
   const parts = [...new Set(shown.map((x) => x.part))]
   return (
-    <main className="mk">
+    <main className={`mk ${settling}`}>
       <header className="mk-top">
         <button className="round round-clear" aria-label="關閉" onClick={onClose}>
           <Icon name="close" />

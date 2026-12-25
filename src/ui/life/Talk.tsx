@@ -167,7 +167,7 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
     return () => void (here = false)
   }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => rec.current?.stop(), [])
-  const settling = useSettling(at)
+  const settling = useSettling(`${at} ${phase}`)
   const next = () => {
     stopAll()
     setShown(false)

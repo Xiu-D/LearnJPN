@@ -5,7 +5,7 @@ import { phrases } from '../../lib/study/phrases'
 import { pieces, type Voice } from '../../lib/study/ruby'
 import { setStudy, useStudy } from '../../lib/study/store'
 import type { Scene } from '../../lib/study/types'
-import { Icon } from '../bits'
+import { Icon, useSettling } from '../bits'
 import type { Mood } from '../Fox'
 
 export const lookOf = (color: string) => ({ '--field': color, '--on': inkOn(color) }) as React.CSSProperties
@@ -63,8 +63,9 @@ export const LineButton = ({ text, voice, big }: { text: string; voice?: Voice; 
 /** A room of the shop: its curtain above, whatever is being done below. */
 export function Room({ title, color, onClose, close = 'back', right, progress, children, className = '' }: { title: string; color: string; onClose: () => void; close?: 'back' | 'close'; right?: React.ReactNode; progress?: { at: number; of: number }; children: React.ReactNode; className?: string }) {
   useEffect(() => stopAll, [])
+  const settling = useSettling(null)
   return (
-    <main className={`session lf-room ${className}`} style={lookOf(color)}>
+    <main className={`session lf-room ${className} ${settling}`} style={lookOf(color)}>
       <header className="lf-curtain">
         <div>
           <button className="round round-clear" aria-label={close === 'back' ? '返回' : '離開'} onClick={onClose}>

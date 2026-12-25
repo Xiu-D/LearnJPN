@@ -390,8 +390,10 @@ small {
     --shu-text: #ff9c86;
   }
 }
-/* See useSettling. */
-.settling {
+/* See useSettling. A sheet's backdrop, which closes it, does not take this from the sheet in every Safari. */
+.settling,
+.settling::backdrop,
+.settling .learn-top > * {
   pointer-events: none;
 }
 .badge {
@@ -1825,6 +1827,8 @@ progress::-webkit-progress-value {
   box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 8px var(--field), 0 5px 0 var(--edge);
 }
 .gone {
+  /* On its way out it crosses the card above, which can be the next one called. */
+  pointer-events: none;
   animation: slap 0.45s ease-in forwards;
 }
 .miss {

@@ -10,7 +10,7 @@ import type { LifeStep } from '../lib/study/life'
 import { forgetMocks } from '../lib/study/mock'
 import { examDue, examReview, lifeDue, lifeReview } from '../lib/study/review'
 import { fromBackup, getState, nextUnit, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
-import { Icon, SayButton, Sheet } from './bits'
+import { Icon, SayButton, Sheet, useSettling } from './bits'
 import { Fox } from './Fox'
 import { Mountain, showGate } from './Mountain'
 import type { Plan } from './Session'
@@ -353,6 +353,7 @@ function Settings({ onClose }: { onClose: () => void }) {
   const s = useStore()
   const [note, setNote] = useState('')
   const [sure, setSure] = useState(false)
+  const settling = useSettling(sure)
   const [voice, setVoice] = useState(phoneVoice)
   useEffect(() => {
     if (!('speechSynthesis' in window)) return
@@ -419,7 +420,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           <input type="file" accept="application/json,.json" onChange={(e) => void restore(e.target.files?.[0])} />
         </label>
         {sure ? (
-          <div className="row">
+          <div className={`row ${settling}`}>
             <button onClick={() => setSure(false)}>先不要</button>
             <button className="danger" onClick={() => (reset(), forgetMocks(), setSure(false), setNote('進度已經清除。'))}>
               確定清除
