@@ -70,7 +70,7 @@ const wait = (s: number) => new Promise((done) => setTimeout(done, s * 1000))
 /** Stops for tools/ios_simulator.sh to take a picture. */
 const step = async (name: string) => {
   await Preferences.set({ key: 'selftest', value: JSON.stringify({ ...report, step: name }) })
-  await wait(12)
+  await wait(location.hash === '#areas' ? 3 : 12)
 }
 
 /**
@@ -207,4 +207,5 @@ async function areas() {
   await show('street', life)
   await show('talk', life, ['[data-shop=konbini]'], ['[data-part=talk]'], ['.lf-toggle', '中文'])
 }
-void run()
+// Any browser can show the areas alone: add #areas to the address.
+void (location.hash === '#areas' ? lines().then(areas).then(() => ((report.done = true), save())) : run())
