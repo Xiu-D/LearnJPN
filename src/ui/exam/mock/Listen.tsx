@@ -86,6 +86,12 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
 
+  const question = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // What to do can fill the screen; the question must not play below it.
+    if (page.first && now === 0) question.current?.scrollIntoView()
+  }, [page.first, now])
+
   const chosen = run.answers[item.key]
   const all = pages.length
   const line = typeof now === 'number' ? script[now]! : null
@@ -115,7 +121,7 @@ export function Listen({ section, run, onChange, onLeave, onHandIn, held }: Shee
             <small><Zh text={page.part.zh} /></small>
           )}
         </h2>
-        <section className="mk-q" aria-label={`第 ${item.no} 題`} data-key={item.key} data-answer={l.answer}>
+        <section className="mk-q" ref={question} aria-label={`第 ${item.no} 題`} data-key={item.key} data-answer={l.answer}>
           <header>
             <b>{item.no}</b>
             <p className="mk-scene"><Zh text={l.scene} /></p>

@@ -94,6 +94,8 @@
 .mk-turn > .main {
   flex: 1;
   width: auto;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 .mk-turn .round {
   width: 54px;
@@ -177,8 +179,9 @@
 }
 .mk-part {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 0 12px;
   padding: 6px 0 10px;
   border-bottom: 1px solid var(--line);
   outline: none;
@@ -190,6 +193,10 @@
 .mk-part > b {
   flex: none;
   font-size: 1.1rem;
+}
+.mk-part > :not(b) {
+  /* With large text it goes below the name. */
+  flex: 1 1 11.5rem;
 }
 .mk-part .mk-jp {
   font-size: 1.05rem;
@@ -206,6 +213,7 @@
   font-size: 1.2rem;
 }
 .mk-q {
+  scroll-margin-top: 8px;
   margin-top: 14px;
 }
 .mk-q + .mk-q {
@@ -658,6 +666,11 @@ button.mk-slot::after {
   padding: 12px 14px;
   border-radius: 14px;
   background: var(--tint);
+}
+.mk-ask-line small,
+.mk-pairs small,
+.mk-why {
+  white-space: pre-line;
 }
 .mk-pairs {
   display: grid;

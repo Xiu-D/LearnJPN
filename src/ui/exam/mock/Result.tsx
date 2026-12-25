@@ -32,7 +32,7 @@ export function Result({ mock, taken, fresh, onClose, onAgain }: { mock: Mock; t
       <div className="mk-scroll">
         <div className={`mk-verdict ${fresh ? 'fresh' : ''}`}>
           <span className="mk-fox" aria-hidden="true">
-            <Fox mood={score.passed || score.passed === null ? 'happy' : 'still'} />
+            <Fox mood={(score.passed ?? percent(score.sum) >= 60) ? 'happy' : 'still'} />
           </span>
           <h1>
             {score.passed === null
