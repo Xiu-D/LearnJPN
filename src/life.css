@@ -168,15 +168,24 @@
 .lf-walker {
   width: 17%;
 }
+.lf-dock h1 {
+  font-size: 1.5rem;
+}
 .lf-dock .soft {
   line-height: 1.4;
+}
+.dock .lf-go .main {
+  grid-column: auto;
+}
+.lf-go .second {
+  width: auto;
 }
 .lf-lamps {
   display: flex;
   gap: 3px;
 }
 .lf-lamps .lantern {
-  width: 17px;
+  width: 15px;
 }
 .lf-go {
   grid-column: 1 / -1;
@@ -291,7 +300,7 @@
 }
 
 /* Rooms: a short curtain above, the counter below */
-.lf-room {
+.session.lf-room {
   background: color-mix(in srgb, var(--field) 9%, var(--bg));
   color: var(--ink);
 }
@@ -369,7 +378,7 @@
 .lf-room .round-big {
   flex: none;
 }
-.lf-say {
+.round.lf-say {
   background: var(--field);
   color: var(--on);
 }
@@ -377,9 +386,14 @@
 /* Text */
 .lf-jp {
   line-height: 1.45;
+  /* Breaks between phrases where the browser can. */
+  word-break: auto-phrase;
+  text-wrap: pretty;
 }
-.lf-jp ruby {
+.lf ruby,
+.lf-room ruby {
   ruby-align: center;
+  word-break: keep-all;
 }
 .lf-cloths rt {
   color: inherit;
@@ -790,6 +804,7 @@ rt {
   font-weight: 600;
   line-height: 1.25;
   white-space: pre-line;
+  word-break: auto-phrase;
 }
 .lf-seen svg {
   flex: none;
@@ -828,6 +843,54 @@ rt {
   outline: 4px solid #17458f;
   background: #17458f;
   color: #fff;
+}
+.lf-board-exit {
+  min-width: min(66vw, 270px);
+  min-height: 100px;
+  border-radius: 6px;
+  background: #0a8a4a;
+  color: #fff;
+}
+.lf-board-halt {
+  align-items: flex-start;
+  width: 250px;
+  height: 205px;
+  padding: 44px 0 0;
+  background: #c9211e;
+  color: #fff;
+  clip-path: polygon(3% 0, 97% 0, 100% 5%, 53% 98%, 47% 98%, 0 5%);
+  --size: 2.1rem;
+}
+.lf-board-led {
+  min-width: min(70vw, 290px);
+  min-height: 92px;
+  border: 7px solid #2b2f33;
+  border-radius: 6px;
+  background: radial-gradient(circle, #29231a 1px, transparent 1.6px) 0 0 / 5px 5px, #0d0c0a;
+  color: #ffa12e;
+}
+.lf-board-phone {
+  min-width: min(62vw, 250px);
+  min-height: 112px;
+  border: solid #2b2f33;
+  border-width: 9px 9px 0;
+  border-radius: 26px 26px 0 0;
+  background: #fff;
+  color: #222;
+}
+.lf-board-men,
+.lf-board-women {
+  width: min(62vw, 230px);
+  min-height: 136px;
+  padding-bottom: 62px;
+  border-top: 9px solid #6b4a30;
+  background: #1f4e9c;
+  color: #fff;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 58% no-repeat, linear-gradient(90deg, #000 calc(50% - 2px), transparent 0 calc(50% + 2px), #000 0);
+  mask: linear-gradient(#000 0 0) top / 100% 58% no-repeat, linear-gradient(90deg, #000 calc(50% - 2px), transparent 0 calc(50% + 2px), #000 0);
+}
+.lf-board-women {
+  background: #b5243a;
 }
 .lf-board-plate {
   position: relative;
@@ -937,7 +1000,16 @@ rt {
   z-index: 1;
 }
 
+/* The tips need the room. */
+.lf-closing:has(.lf-tips) .lf-evening {
+  width: min(56vw, 27vh);
+}
+
 @media (max-height: 700px) {
+  /* The sign, its reading and where it hangs matter more now than the answers nobody chose. */
+  .lf-room .exercise:has(.lf-seen ~ .lf-after) :is(.ask, .option:not(.right, .wrong)) {
+    display: none;
+  }
   .lf-room .stage {
     gap: 8px;
     padding-block: 24px 16px;

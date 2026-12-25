@@ -237,7 +237,7 @@ function Act({ scene, talk, onClose, onDone, last }: { scene: Scene; talk: TalkO
   }
   const told =
     problem ||
-    (phase === 'recording' ? '說完再按一下停止。' : phase === 'judging' ? '小狐狸在聽…' : grade ? (grade.grade === 'other' ? `聽成「${grade.text}」了。跟示範比比看，或直接繼續。` : GRADES[grade.grade]) : mine ? '輪流聽示範和自己的：停頓和語調像不像？' : '')
+    (phase === 'recording' ? '說完再按一下停止。' : phase === 'judging' ? '小狐狸在聽…' : grade ? (grade.grade === 'other' ? `聽成「${grade.text}」了。跟示範比比看，或直接繼續。` : GRADES[grade.grade]) : mine ? '輪流聽示範和自己的：停頓和語調像不像？' : at > 1 ? '' : canHear ? '看中文，用日文說。按錄音，小狐狸會聽聽看。' : '看中文，用日文說。錄音只留在這支手機。')
   return (
     <Room title="換你說" color={scene.color} onClose={onClose} right={<RubySwitch />}>
       <div className="lf-scroll">

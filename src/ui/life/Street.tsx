@@ -10,8 +10,8 @@ import { Shop, Stall } from './Shop'
 const W = 390
 const STEP = 104
 const TOP = 330
-const placeOf = (i: number, n: number) => ({ x: i % 2 ? 302 : 88, y: TOP + 178 + (n - 1 - i) * STEP })
-const heightOf = (n: number) => TOP + 178 + (n - 1) * STEP + 160
+const placeOf = (i: number, n: number) => ({ x: Math.abs(i % 2) ? 302 : 88, y: TOP + 178 + (n - 1 - i) * STEP })
+const heightOf = (n: number) => TOP + 178 + (n - 1) * STEP + 196
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const CEDAR = 'M0-54C5-40 13-22 11-8 5-3-5-3-11-8-13-22-5-40 0-54zM-2.500-6h5V4h-5z'
@@ -37,11 +37,13 @@ const Ground = memo(({ n, lit }: { n: number; lit: string }) => {
         <path key={x} d={CEDAR} className="cedar" transform={`translate(${x} ${y}) scale(${k})`} />
       ))}
       <path d={`M188 322h14l24 60v${h}h-62V382z`} className="lf-road" />
-      {Array.from({ length: n }, (_, i) => {
+      {/* Two more stretches lead past the stall. */}
+      {Array.from({ length: n + 2 }, (_, j) => {
+        const i = j - 2
         const { x, y } = placeOf(i, n)
         return (
           <g key={i} className={full.has(String(i)) ? 'lf-way lf-way-lit' : 'lf-way'}>
-            <path d={`M${x} ${y + 2}H195`} className="lf-porch" />
+            {i > -2 && <path d={`M${x} ${y + 2}H195`} className="lf-porch" />}
             <path d={`M164 ${y - 34}h62v${STEP - 12}h-62z`} className="lf-slab" />
             <path d={`M164 ${y - 12}h62M164 ${y + 14}h62M164 ${y + 40}h62M186 ${y - 34}v22M206 ${y - 12}v26M182 ${y + 14}v26`} className="lf-joint" />
           </g>
@@ -115,7 +117,7 @@ export function Street({ scenes, study, next, onOpen }: { scenes: Scene[]; study
                 </li>
               )
             })}
-            <li style={spot(302, h - 52, h)}>
+            <li style={spot(302, h - 80, h)}>
               <button data-shop="numbers" onClick={() => onOpen('numbers')}>
                 <Stall />
                 <span className="lf-name">聽數字</span>

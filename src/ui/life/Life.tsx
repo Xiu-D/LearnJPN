@@ -106,7 +106,7 @@ function ScenePage({ scene, onClose }: { scene: Scene; onClose: () => void }) {
     const fresh = !(partId(scene, part) in study.done)
     cue('done')
     finishStep(partId(scene, part), percent)
-    setDone({ part, percent, fresh })
+    setDone({ part, percent: Math.round(percent), fresh })
   }
   if (done) return <Closing scene={scene} {...done} onHome={home} onOpen={open} />
   if (part === 'phrases') return <Phrases scene={scene} steps={steps} onClose={home} onDone={finish} />
@@ -195,9 +195,9 @@ function Closing({ scene, part, percent, fresh, onHome, onOpen }: { scene: Scene
 
 /** Due words of everyday life; the list comes from buildLifeReview. */
 export const LifeReview = ({ list, onClose }: { list: LifeStep[]; onClose: () => void }) => {
-  const [percent, setPercent] = useState<number | null>(null)
+  const [percent, setPercent] = useState<number | null>(list.length ? null : 100)
   if (percent === null)
-    return <Rounds title="生活單字複習" color="#a8431f" steps={list} onClose={onClose} onDone={(p) => (cue('done'), setPercent(p))} />
+    return <Rounds title="生活單字複習" color="#a8431f" steps={list} onClose={onClose} onDone={(p) => (cue('done'), setPercent(Math.round(p)))} />
   return (
     <main className="session finish dusk lf lf-closing">
       <div className="stage">

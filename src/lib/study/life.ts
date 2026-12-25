@@ -141,17 +141,25 @@ export const replySteps = (scene: Scene, rng: Rng): LifeStep[] =>
     }
   })
 
-/** What a sign is made of: a price card, a red or yellow warning, a guide sign, a wooden plate on the door, or paper. */
-export type SignLook = 'price' | 'stop' | 'care' | 'way' | 'plate' | 'paper'
+/** What a sign is made of. `men` and `women` are the blue and red curtains of a bath, `led` the lit boards of trains, `phone` a screen. */
+export type SignLook = 'price' | 'stop' | 'halt' | 'care' | 'exit' | 'men' | 'women' | 'led' | 'phone' | 'way' | 'plate' | 'paper'
+const LOOKS: [SignLook, RegExp, RegExp?][] = [
+  ['men', /^男湯?$/],
+  ['women', /^女湯?$/],
+  ['halt', /^止まれ$/],
+  ['exit', /非常口|避難/],
+  ['led', /回送|遅延|空車|到着|出発/],
+  ['price', /円$|割引|引き$|セール|無料|半額|特売|お得|税込|税抜|免税/],
+  ['stop', /禁|止|ご遠慮|ないで|不可|お断り/],
+  ['care', /注意|危険|故障|非常|緊急/],
+  ['phone', /既読|未読|送信|受信/, /手機|畫面|預報|App/],
+  ['plate', /営業|準備中|診[察療]中|開店|閉店|定休|休診|本日|支度|予約席|満[室席]|^[押引]/],
+  ['way', /[口場所室席階線]$|風呂|のりば|トイレ|手洗|受付$|案内|会計|精算|レジ|方面|行き|番|専用|〒/, /指示|標示|標誌|上方|看板|招牌|通道|大廳/],
+  ['plate', /^$/, /門上|門口/],
+]
 export function signLook(jp: Jp, where: Zh): SignLook {
   const s = plain(jp)
-  if (/円|割引|セール|無料|半額|％|%|特売|お得|おすすめ|税/.test(s)) return 'price'
-  if (/禁|止|ご遠慮|ください?な|ないで|厳|不可|お断り/.test(s)) return 'stop'
-  if (/注意|危|故障|非常|緊急|こわれ/.test(s)) return 'care'
-  if (/営業|準備中|診[察療]中|開店|閉店|定休|休診|本日|支度|予約席|満[室席]|^[押引]/.test(s)) return 'plate'
-  if (/口$|[階線]$|のりば|乗り場|トイレ|お?手洗|受付$|案内|会計|レジ|方面|行き|番|売り?場|〒|到着|出発/.test(s) || /指示|標示|標誌|上方|看板|招牌|通道|大廳/.test(where)) return 'way'
-  if (/門上|門口/.test(where)) return 'plate'
-  return 'paper'
+  return LOOKS.find(([, text, place]) => text.test(s) || place?.test(where))?.[0] ?? 'paper'
 }
 export const signSteps = (scene: Scene, rng: Rng): LifeStep[] =>
   shuffle(scene.signs, rng).map((s): LifeStep => {
@@ -199,6 +207,8 @@ export function nearMisses(show: string, others: string[], rng: Rng, n = 3): str
   const each = parts.map((m, i) => {
     const before = text[m.index - 1] ?? ''
     const unit = m[2]!
+    // Area codes are never the hard part.
+    if (i === 0 && unit === '-') return []
     const clock = before === ':' || unit === ':'
     const v = Number(m[1]!.replace(/,/g, ''))
     const most = unit === '月' ? 12 : unit === '日' ? 31 : before === ':' || unit === '分' || unit === '秒' ? 59 : unit === '時' || clock ? (v > 12 ? 24 : 12) : Infinity
