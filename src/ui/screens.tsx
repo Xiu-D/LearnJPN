@@ -37,7 +37,7 @@ const installed = () => Capacitor.isNativePlatform() || matchMedia('(display-mod
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 
-export function Learn({ start, picked, setPicked }: { start: Start; picked: string | null; setPicked: (id: string) => void }) {
+export function Learn({ start, picked, setPicked, onChart }: { start: Start; picked: string | null; setPicked: (id: string) => void; onChart: () => void }) {
   const s = useStore()
   const [sheet, setSheet] = useState<'settings' | 'lights' | 'install' | null>(null)
   const unit = UNITS.find((u) => u.id === picked) ?? nextUnit(s)
@@ -60,6 +60,11 @@ export function Learn({ start, picked, setPicked }: { start: Start; picked: stri
             先加到主畫面
           </button>
         )}
+        <button className="round learn-chart" aria-label="五十音表" onClick={onChart}>
+          <span className="kana" aria-hidden="true">
+            あ
+          </span>
+        </button>
         <button className="round" aria-label="設定" onClick={() => setSheet('settings')}>
           <Icon name="gear" />
         </button>
@@ -145,7 +150,7 @@ const count = (m: Record<Skill, boolean> | null) => (m ? 1 + Number(m.read) + Nu
 /** The letters of a unit as chart rows: きゃ and ぎゃ are one lesson but two rows. */
 const rowsOf = (u: Unit): Kana[][] => (u.kind === 'blend' ? Array.from({ length: u.kana.length / 3 }, (_, i) => u.kana.slice(i * 3, i * 3 + 3)) : [u.kana])
 
-export function Chart({ start }: { start: Start }) {
+export function Chart({ start, onBack }: { start: Start; onBack: () => void }) {
   const s = useStore()
   const [script, setScript] = useState<Script>('h')
   const [open, setOpen] = useState<string | null>(null)
@@ -156,6 +161,9 @@ export function Chart({ start }: { start: Start }) {
   return (
     <div className="screen">
       <header className="title">
+        <button className="round" aria-label="回到山路" onClick={onBack}>
+          <Icon name="back" />
+        </button>
         <h1>五十音</h1>
         <div className="switch" role="group" aria-label="字體">
           {(['h', 'k'] as Script[]).map((x) => (

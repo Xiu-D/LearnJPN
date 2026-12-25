@@ -826,6 +826,13 @@ small {
 .learn-top > * {
   pointer-events: auto;
 }
+.learn-chart .kana {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.title .round + h1 {
+  margin-inline-end: auto;
+}
 .learn-top .round,
 .count,
 .install,

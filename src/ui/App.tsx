@@ -9,8 +9,7 @@ import { dayNumber, dueCards } from '../lib/srs'
 import { getState, stagesDone, useStore } from '../lib/store'
 
 const TABS = [
-  ['learn', '學習'],
-  ['chart', '五十音'],
+  ['learn', '假名'],
   ['song', '歌曲'],
   ['review', '複習'],
 ] as const
@@ -20,6 +19,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>('learn')
   const [plan, setPlan] = useState<Plan | null>(null)
   const [song, setSong] = useState<string | null>(null)
+  const [chart, setChart] = useState(false)
   const [unit, setUnit] = useState<string | null>(null)
   const due = dueCards(useStore().cards, dayNumber()).length
   // Home-screen apps wake up on a later day without reloading.
@@ -49,13 +49,12 @@ export function App() {
   if (song) return <SongPage id={song} start={start} onClose={() => setSong(null)} />
   return (
     <div className="app">
-      {tab === 'learn' && <Learn start={start} picked={unit} setPicked={setUnit} />}
-      {tab === 'chart' && <Chart start={start} />}
+      {tab === 'learn' && (chart ? <Chart start={start} onBack={() => setChart(false)} /> : <Learn start={start} picked={unit} setPicked={setUnit} onChart={() => setChart(true)} />)}
       {tab === 'song' && <Songs onOpen={setSong} />}
       {tab === 'review' && <Review start={start} />}
       <nav className="tabs">
         {TABS.map(([id, name]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (setTab(id), setChart(false))}>
             <Icon name={id} />
             {name}
             {id === 'review' && due > 0 && <span className="badge">{due}</span>}
