@@ -36,6 +36,33 @@ describe('handwriting', () => {
     expect(failed.length / n, failed.join(' ')).toBeLessThan(0.01)
   })
 
+  /** A whole letter by one hand; the first complaint, or nothing. */
+  const letter = (ch: string, level: Level, hand: (p: Pt, stroke: number) => Pt, order = refs[ch]!.map((_, i) => i)) => {
+    const offs: Pt[] = []
+    for (const [n, i] of order.entries()) {
+      const v = judge(refs[ch]![i]!.map((p) => hand(p, i)), refs[ch]!, n, level, false, offs)
+      if (!v.ok) return `${ch}${n + 1}:${v.why}`
+      offs.push(v.off)
+    }
+  }
+  const all = (f: (ch: string) => string | undefined) => Object.keys(refs).map(f).filter((x) => x !== undefined)
+  it('takes a letter written beside its place, or smaller or larger than the model', () => {
+    for (const level of [0, 1, 2] as Level[]) {
+      const [n, bad] = [Object.keys(refs).length * 8, [] as string[]]
+      for (const turn of [0, 1, 2, 3, 4, 5, 6, 7]) bad.push(...all((ch) => letter(ch, level, ([x, y], i) => [x + 15 * Math.cos(turn * 0.785) + Math.sin(i * 4), y + 15 * Math.sin(turn * 0.785) + Math.cos(i * 7)])))
+      expect(bad.length / n, bad.join(' ')).toBeLessThan(0.015)
+      expect(all((ch) => letter(ch, level, ([x, y]) => [54 + (x - 54) * 1.25, 54 + (y - 54) * 1.25]))).toEqual([])
+      expect(all((ch) => letter(ch, level, ([x, y]) => [54 + (x - 54) * 0.7, 54 + (y - 54) * 0.7])).length).toBeLessThan(8)
+    }
+  })
+  it('still wants every stroke in its place among the others', () => {
+    // The lower line of き first, and the last stroke of た where the third belongs.
+    expect(letter('き', 1, (p) => p, [1, 0, 2, 3])).toBe('き1:order')
+    expect(letter('た', 1, (p) => p, [0, 1, 3, 2])).toBe('た3:order')
+    // One stroke of い on the far side of the box.
+    expect(letter('い', 2, ([x, y], i) => [i ? x - 52 : x, y])).toBe('い2:place')
+  })
+
   it('rejects strokes written backwards', () => {
     const wrong: string[] = []
     for (const [ch, list] of Object.entries(refs))

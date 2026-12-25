@@ -43,6 +43,7 @@ Python packages: `tools/requirements.txt`; also needs ffmpeg.
 - At a low pitch and before a silence the voice sinks into a creak that learners hear as phlegm, though a speech recogniser does not mind it. `tools/build_voice.py` therefore cuts every clip from running speech, a little higher than the voice's own middle; `tools/check_audio.py` measures hoarseness.
 - The voices are VOICEVOX:WhiteCUL and, for the other person in dialogues, VOICEVOX:雀松朱司. Their terms require those credits wherever the clips are used: keep them in Settings and README.
 - Japanese lines break between words (`study/phrases.ts`), because Safari has no `word-break: auto-phrase`. Never put `text-wrap: pretty` or `balance` on text with readings: Safari then breaks lines far too early. Chromium shows neither; Ubuntu's `webkit2gtk-driver` does.
+- Handwriting (`lib/stroke.ts`) judges shape, direction and order. Place counts only among the strokes of one letter, so a letter may stand beside the model or be smaller or larger; a stroke that is right but misplaced gets a hint and no mistake.
 - Two taps in quick succession: the second must not act on the page that has just appeared (`useSettling`).
 - While the microphone is open nothing may be played: it would be taken for the learner.
 - `matchLine` (`study/life.ts`) praises a spoken sentence only when no number, no negation and no other word was changed; a part left out is fine.

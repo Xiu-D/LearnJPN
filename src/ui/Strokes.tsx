@@ -105,6 +105,8 @@ export function WritePad({ ch, level, onDone }: { ch: string; level: Level; onDo
   const line = useRef<SVGPolylineElement>(null)
   const points = useRef<Pt[]>([])
   const pointer = useRef<number | null>(null)
+  /** How far off the accepted strokes of this letter were. */
+  const offs = useRef<Pt[]>([])
   const done = at >= strokes.length
   const [scale, left, top] = VIEWS[letters.length === 1 ? 'first' : done ? 'both' : letter ? 'second' : 'first']
   const helped = shown > 0
@@ -128,10 +130,12 @@ export function WritePad({ ch, level, onDone }: { ch: string; level: Level; onDo
   }
   const up = (e: React.PointerEvent) => {
     if (pointer.current !== e.pointerId || done) return
-    const verdict = judge(points.current, refs, at, level, letter > 0)
+    const verdict = judge(points.current, refs, at, level, letter > 0, offs.current)
     clear()
     if (verdict.ok) {
+      offs.current.push(verdict.off)
       if (at + 1 === strokes.length && letter + 1 < letters.length) {
+        offs.current = []
         setLetter(letter + 1)
         setAt(0)
       } else setAt(at + 1)
@@ -141,8 +145,10 @@ export function WritePad({ ch, level, onDone }: { ch: string; level: Level; onDo
     }
     setNote(SAY[verdict.why])
     if (verdict.why === 'short') return
-    setTotal(total + 1)
     setMisses(misses + 1)
+    // Well written, only elsewhere: the dot shows where, and it is no mistake.
+    if (verdict.why === 'place') return
+    setTotal(total + 1)
     // Two misses on one stroke: show it.
     if (misses >= 1) setShown(shown + 1)
   }
