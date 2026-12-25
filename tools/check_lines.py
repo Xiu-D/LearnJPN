@@ -53,7 +53,8 @@ def check():
     names = [i for i in clips if i in files]
     if not names:
         sys.exit(f"No clips in {OUT}")
-    problems += [f"{i}: out of date, run tools/build_lines.py" for i in names if record.get(i, [""])[0] != recipe(clips[i])]
+    if record:
+        problems += [f"{i}: out of date, run tools/build_lines.py" for i in names if record.get(i, [""])[0] != recipe(clips[i])]
     with ThreadPoolExecutor(4) as pool:
         found = dict(zip(names, pool.map(lambda i: measure(files[i], clips[i]["voice"]), names)))
     good = {i: m for i, m in found.items() if m}

@@ -3,6 +3,7 @@
     python tools/build_lines.py             what is missing or has changed; removes what is no longer used
     python tools/build_lines.py --all       everything (about 2.5 hours). It may be stopped and started again: without --all it goes on
     python tools/build_lines.py --only n5        one part, also n4 or life, or smaller: "n5-03 words", "life cafe talks"
+    python tools/build_lines.py --again <id> <id>...    clips that tools/check_lines.py calls hoarse, at other pitches and speeds
     python tools/build_lines.py --sample 300         a mixed few hundred, for a trial
     python tools/build_lines.py --readings           no clips; lists what the engine would read differently, and what was put right
 
@@ -25,6 +26,7 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Lock
 from zlib import crc32
 
@@ -290,6 +292,18 @@ def pace(job):
     return SPEED[job["kind"]] if job["kind"] != "word" else {2: 0.72, 3: 0.8}.get(len(beats_of(job)), SPEED["word"])
 
 
+def prepared(job):
+    """(phrases, how much higher than usual, speed, what is odd about it)"""
+    phrases, _, wrong = phrases_for(job["text"], VOICES[job["voice"]][0])
+    kana, more = "".join(beats_of(job)), 0
+    if job["voice"] == "a" and job["kind"] == "word":
+        more = voice.RAISES.get(kana, voice.RAISE) - voice.RAISE
+        if kana in voice.ACCENT and len(phrases) == 1:
+            phrases[0]["accent"] = voice.ACCENT[kana] or len(phrases[0]["moras"])
+            phrases = json.loads(ask("mora_data", phrases))
+    return phrases, more, pace(job), f"still read {said(phrases)}" if wrong else ""
+
+
 def say(jobs):
     """[(sound, what was said, the tone of its worst end, what is odd about it)] for some lines of one voice."""
     who = jobs[0]["voice"]
@@ -302,16 +316,7 @@ def say(jobs):
                 return [(x, read, None, note)]
             query, note = voice.word_query(kana, plain(job["text"]))
             return [(voice.say_word(kana, query), said(query["accent_phrases"]), None, note)]
-    read = []
-    for job in jobs:
-        phrases, _, wrong = phrases_for(job["text"], VOICES[who][0])
-        kana, more = "".join(beats_of(job)), 0
-        if who == "a" and job["kind"] == "word":
-            more = voice.RAISES.get(kana, voice.RAISE) - voice.RAISE
-            if kana in voice.ACCENT and len(phrases) == 1:
-                phrases[0]["accent"] = voice.ACCENT[kana] or len(phrases[0]["moras"])
-                phrases = json.loads(ask("mora_data", phrases))
-        read.append((phrases, more, pace(job), f"still read {said(phrases)}" if wrong else ""))
+    read = [prepared(job) for job in jobs]
     best = [None] * len(jobs)
     for tries in ((0,), (0.06, -0.06)):
         again = [(i, t) for i in range(len(jobs)) for t in tries if best[i] is None or best[i][1] < GOOD[who]]
@@ -321,6 +326,26 @@ def say(jobs):
                 if best[i] is None or worst > best[i][1] + 2:
                     best[i] = x, worst
     return [(x, said(p), None if worst == 99 else worst, note) for (x, worst), (p, _, _, note) in zip(best, read)]
+
+
+def say_again(job):
+    """The same for one line that came out hoarse, at more pitches and speeds, judged by its very end as check_lines.py does."""
+    from check_lines import measure
+
+    phrases, more, speed, _ = prepared(job)
+    best = None
+    with TemporaryDirectory() as folder:
+        for faster in (1, 1.08, 0.93):
+            for up in (0.03, -0.03, 0.1, -0.1, 0.16):
+                [(x, *_)] = say_together([(phrases, more + up, speed * faster)], job["voice"])
+                clip = Path(folder) / "try.mp3"
+                encode(tidy(x), clip, QUALITY)
+                m = measure(clip, job["voice"])
+                if m and (best is None or m["last"] > best[2]):
+                    best = x, said(phrases), m["last"]
+            if best[2] > GOOD[job["voice"]]:
+                break
+    return best
 
 
 # ---------------------------------------------------------------- files
@@ -384,6 +409,14 @@ def main(args):
     record = json.loads(RECORD.read_text("utf8")) if RECORD.exists() else {}
     if "--all" not in args:
         todo = {i: j for i, j in todo.items() if not (OUT / f"{i}.mp3").exists() or record.get(i, [""])[0] != recipe(j)}
+    if "--again" in args:
+        todo = {i: everything[i] for i in args[args.index("--again") + 1 :]}
+        for clip, job in todo.items():
+            x, read, tone = say_again(job)
+            encode(tidy(x), OUT / f"{clip}.mp3", QUALITY)
+            record[clip] = [recipe(job), read, round(tone, 1)]
+            print(f"{clip} {tone:.1f} dB, {plain(job['text'])}", flush=True)
+        return save(record)
     began = saved = time.time()
 
     def one(group):
