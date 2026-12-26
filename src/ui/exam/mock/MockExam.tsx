@@ -4,7 +4,7 @@ import { loadMock } from '../../../lib/study/content'
 import { NAMES, handedIn, itemsOf, nextSection, printOf, runOf, saveRuns, scoreOf, sectionOf, setRun, startRun, tick, useMocks, type Run, type SectionId } from '../../../lib/study/mock'
 import { answeredStudy, finishMock, setStudy, useStudy } from '../../../lib/study/store'
 import type { Mock } from '../../../lib/study/types'
-import { Icon, useSettling } from '../../bits'
+import { Group, Icon, useSettling } from '../../bits'
 import { Ask } from './Jp'
 import { Listen } from './Listen'
 import { Paper } from './Paper'
@@ -197,11 +197,10 @@ function Cover({ id, mock, run, onClose, onStart, onResult }: { id: string; mock
           </div>
         ) : (
           <>
-            <fieldset className="group">
-              <legend>這次要考</legend>
+            <Group name="這次要考">
               {choice('all', '整份考卷', `${all} 分鐘，分三節，中間可以休息，最後估算分數`)}
               {mock.sections.map((s) => choice(s.id, `只考${NAMES[s.id]}`, `${s.minutes} 分鐘，${itemsOf(s).length} 題`))}
-            </fieldset>
+            </Group>
             <div className="group">
               <label>
                 <span>

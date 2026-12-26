@@ -1218,16 +1218,13 @@ small {
   display: grid;
   background: var(--tint);
 }
-.group legend {
-  float: left;
-  width: 100%;
+.group-name {
   padding: 12px 0 2px;
   font-size: 0.9rem;
   color: var(--soft);
 }
 .group label,
 .group > button {
-  clear: both;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1240,7 +1237,7 @@ small {
 .group > * + .row {
   border-top: 1px solid var(--line);
 }
-.group legend + * {
+.group .group-name + * {
   border-top: 0;
 }
 .group label > span {
@@ -1251,13 +1248,11 @@ small {
   color: var(--soft);
 }
 .group p {
-  clear: both;
   padding-bottom: 10px;
   font-size: 0.9rem;
   color: var(--soft);
 }
 .group a {
-  clear: both;
   display: flex;
   align-items: center;
   justify-content: space-between;

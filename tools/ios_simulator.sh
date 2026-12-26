@@ -39,24 +39,49 @@ echo "--- app.log"; cut -c1-400 "$out/app.log" | tail -60
 
 gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
 ruby tools/touch/project.rb build/touch
-touch_test() {
-  TEST_RUNNER_OUT="$out" xcodebuild test -project build/touch/Touch.xcodeproj -scheme Touch -destination "id=$phone" -derivedDataPath build/touch/build "-only-testing:Touch/$1" 2>&1 |
-    grep -E "TOUCH|error:|passed|\*\* TEST"
+# A phone out of the box. Taking the app off is not enough: iOS may remember what it was told about notifications.
+fresh() {
+  xcrun simctl shutdown "$phone"
+  xcrun simctl erase "$phone"
+  xcrun simctl boot "$phone"
+  xcrun simctl bootstatus "$phone" -b >/dev/null
+  # The first start is slow, and a test would not wait for it.
+  start warm
+  sleep 30
+  xcrun simctl terminate "$phone" $id || true
 }
-# Whatever fails here, the rest still runs and tells more.
-failed=
-touch_test TouchTest || failed=1
-# A new phone with two cards due and the reminder a few minutes from now, brought back from the copy that keep.ts makes.
-xcrun simctl uninstall "$phone" $id
-xcrun simctl install "$phone" "$app"
-prefs="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences"
-mkdir -p "$prefs"
-AT=$(date -v+4M +%H:%M) python3 - "$prefs/$id.plist" <<'PY'
+# touch_test <class> [what to do right before it]. A busy machine can take too long to open the app; then once more.
+touch_test() {
+  for try in 1 2; do
+    if [ $# = 2 ]; then fresh; $2; fi
+    ok=
+    TEST_RUNNER_OUT="$out" xcodebuild test -project build/touch/Touch.xcodeproj -scheme Touch -destination "id=$phone" -derivedDataPath build/touch/build "-only-testing:Touch/$1" > "$out/$1.log" 2>&1 && ok=1
+    grep -E "TOUCH|error:|passed|\*\* TEST" "$out/$1.log" || true
+    if [ $try = 1 ] && grep -q "Failed to launch" "$out/$1.log"; then
+      echo "the app did not open in time, once more"
+      if [ $# = 1 ]; then fresh; fi
+      continue
+    fi
+    [ -n "$ok" ]
+    return
+  done
+}
+# Two cards due and the reminder a few minutes from now, brought back from the copy that keep.ts makes.
+two_due() {
+  xcrun simctl uninstall "$phone" $id
+  xcrun simctl install "$phone" "$app"
+  prefs="$(xcrun simctl get_app_container "$phone" $id data)/Library/Preferences"
+  mkdir -p "$prefs"
+  AT=$(date -v+6M +%H:%M) python3 - "$prefs/$id.plist" <<'PY'
 import json, os, plistlib, sys
 state = {"v": 1, "hideInstall": True, "done": {"h-a": 0}, "cards": {c + ":read": {"box": 1, "due": 1} for c in "あい"}, "remind": os.environ["AT"]}
 plistlib.dump({"CapacitorStorage.learnjpn": json.dumps(state)}, open(sys.argv[1], "wb"))
 PY
-touch_test RemindTest || failed=1
+}
+# Whatever fails here, the rest still runs and tells more.
+failed=
+touch_test TouchTest || failed=1
+touch_test RemindTest two_due || failed=1
 
 # The same app with the self-test page in it.
 VITE_SELFTEST=1 npx vite build --logLevel error

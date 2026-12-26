@@ -10,7 +10,7 @@ import type { LifeStep } from '../lib/study/life'
 import { forgetMocks } from '../lib/study/mock'
 import { examDue, examReview, lifeDue, lifeReview } from '../lib/study/review'
 import { fromBackup, getState, nextUnit, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
-import { FindButton, Icon, SayButton, Sheet, useSettling } from './bits'
+import { FindButton, Group, Icon, SayButton, Sheet, useSettling } from './bits'
 import { Fox } from './Fox'
 import { Mountain, showGate } from './Mountain'
 import { Remind } from './Remind'
@@ -381,8 +381,7 @@ function Settings({ onClose }: { onClose: () => void }) {
   }
   return (
     <Sheet title="設定" onClose={onClose}>
-      <fieldset className="group">
-        <legend>發音</legend>
+      <Group name="發音">
         <label>
           <input type="radio" name="voice" checked={s.voice === 'app'} onChange={() => (setState({ voice: 'app' }), void say('さくら', 'app'))} />
           <span>
@@ -404,10 +403,9 @@ function Settings({ onClose }: { onClose: () => void }) {
           </span>
           <input type="checkbox" role="switch" checked={s.effects} onChange={(e) => (setState({ effects: e.target.checked }), cue('right', 1))} />
         </label>
-      </fieldset>
+      </Group>
       <Remind />
-      <fieldset className="group">
-        <legend>課程</legend>
+      <Group name="課程">
         <label>
           <span>
             開放所有課程
@@ -415,9 +413,8 @@ function Settings({ onClose }: { onClose: () => void }) {
           </span>
           <input type="checkbox" role="switch" checked={s.openAll} onChange={(e) => setState({ openAll: e.target.checked })} />
         </label>
-      </fieldset>
-      <fieldset className="group">
-        <legend>進度備份</legend>
+      </Group>
+      <Group name="進度備份">
         <p>進度只存在這支手機。刪掉 App 前，先存一份備份。</p>
         <button onClick={() => void save()}>儲存備份</button>
         <label className="file">
@@ -437,7 +434,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           </button>
         )}
         <p aria-live="polite">{note}</p>
-      </fieldset>
+      </Group>
       {canHear && (
         <section className="credits">
           <h3>語音辨識</h3>

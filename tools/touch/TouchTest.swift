@@ -35,7 +35,7 @@ final class RemindTest: XCTestCase {
         picture("remind-on")
         app.terminate()
         let note = board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '今天有 2 題要複習'")).firstMatch
-        XCTAssert(note.waitForExistence(timeout: 330), "no reminder came")
+        XCTAssert(note.waitForExistence(timeout: 450), "no reminder came")
         print("TOUCH reminder: \(note.label)")
         picture("remind-note")
         note.tap()

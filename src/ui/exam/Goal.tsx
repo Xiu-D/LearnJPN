@@ -4,6 +4,7 @@ import { dateOf, dateText, dayOf, examDays } from '../../lib/study/plan'
 import { setStudy, useStudy } from '../../lib/study/store'
 import type { Level } from '../../lib/study/types'
 import { dayNumber } from '../../lib/srs'
+import { Group } from '../bits'
 import type { Field } from './StudySession'
 
 /** Each level's book has its own cloth. */
@@ -68,8 +69,7 @@ export function GoalForm({ button, onDone }: { button: string; onDone: () => voi
           </label>
         ))}
       </div>
-      <fieldset className="group">
-        <legend>哪一天考？</legend>
+      <Group name="哪一天考？">
         {days.map((d) => (
           <label key={d}>
             <span>
@@ -91,7 +91,7 @@ export function GoalForm({ button, onDone }: { button: string; onDone: () => voi
           <input type="radio" name="day" checked={choice === 'none'} onChange={() => setChoice('none')} />
         </label>
         <p>日期照每年慣例推算，七月和十二月的第一個星期日。考試日和報名時間以官方公告為準。</p>
-      </fieldset>
+      </Group>
       <button className="main" disabled={!good} onClick={save}>
         {good ? button : '請選今天以後的日子'}
       </button>

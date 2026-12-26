@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cue, say } from '../lib/audio'
 import { star, useStore } from '../lib/store'
 import { Fox, type Mood } from './Fox'
@@ -23,6 +23,18 @@ const PATHS = {
   check: 'M5 12.500l4.500 4.500L19 7.500',
   find: 'M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.300 15.300L20 20',
   star: 'M12 3.600l2.600 5.300 5.800.800-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.800z',
+}
+/** A box of settings with its name on top. Not a fieldset: Safari lets its legend stick out of the top. */
+export function Group({ name, className = '', children }: { name: string; className?: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div className={`group ${className}`} role="group" aria-labelledby={id}>
+      <div className="group-name" id={id}>
+        {name}
+      </div>
+      {children}
+    </div>
+  )
 }
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
   <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">

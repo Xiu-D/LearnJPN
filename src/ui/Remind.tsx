@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { USUAL, askToRemind, canRemind, leaveToRemind, type Leave } from '../lib/remind'
 import { setState, useStore } from '../lib/store'
-import { Icon } from './bits'
+import { Group, Icon } from './bits'
 
 /** Switch and time of the daily reminder. iOS is asked only when it is switched on. */
 export function Remind() {
@@ -25,8 +25,7 @@ export function Remind() {
     if (answer === 'granted') setState({ remind: remind ?? USUAL })
   }
   return (
-    <fieldset className="group remind">
-      <legend>每日提醒</legend>
+    <Group name="每日提醒" className="remind">
       <label>
         <span>
           每天提醒我複習
@@ -47,6 +46,6 @@ export function Remind() {
           <Icon name="next" />
         </a>
       )}
-    </fieldset>
+    </Group>
   )
 }
