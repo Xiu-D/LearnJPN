@@ -28,12 +28,12 @@ export function reminders(s: Pick<State, 'remind' | 'cards' | 'study' | 'days'>,
     if (at.getTime() < now.getTime() + 5000) return null
     const due = cards.filter((c) => c.due <= today + i).length
     if (!i && !due && s.days[today]) return null
-    const last = i === DAYS - 1
+    const end = i === DAYS - 1
     return {
       id: i + 1,
       at,
       title: due ? `今天有 ${due} 題要複習` : '今天也來學一點日文吧',
-      body: last ? '小狐狸先不吵你了。想學的時候打開 App，提醒就會再開始。' : due > 30 ? '不用一次做完，先做一輪就好。' : due ? '趁還記得的時候複習，最省力。' : '一節大約五分鐘，小狐狸在參道上等你。',
+      body: end ? '小狐狸先不吵你了。想學的時候打開 App，提醒就會再開始。' : due > 30 ? '不用一次做完，先做一輪就好。' : due ? '趁還記得的時候複習，最省力。' : '一節大約五分鐘，小狐狸在參道上等你。',
     }
   }).filter((r) => r !== null)
 }
@@ -46,9 +46,10 @@ export const leaveToRemind = () => allowed().then(leave, (): Leave => 'unasked')
 export const askToRemind = () => LocalNotifications.requestPermissions().then((p) => leave(p.display), (): Leave => 'denied')
 
 let sent = ''
-/** Hands iOS the reminders to come in place of those it has. */
-export async function plan() {
-  if (!canRemind) return
+let last = Promise.resolve()
+/** Hands iOS the reminders to come in place of those it has. One change after the other: what is cancelled must not come back. */
+export const plan = () => (last = canRemind ? last.then(hand).catch(() => {}) : last)
+async function hand() {
   const list = reminders(getState())
   const now = JSON.stringify(list)
   if (now === sent) return
@@ -60,7 +61,8 @@ export async function plan() {
     const old = Array.from({ length: DAYS }, (_, i) => ({ id: i + 1 })).filter((r) => !ids.has(r.id))
     if (old.length) await LocalNotifications.cancel({ notifications: old })
     // The same id replaces what was planned before.
-    if (list.length) await LocalNotifications.schedule({ notifications: list.map(({ at, ...r }) => ({ ...r, schedule: { at } })) })
+    // iOS plays its usual sound for a name it does not know, and none at all without a name.
+    if (list.length) await LocalNotifications.schedule({ notifications: list.map(({ at, ...r }) => ({ ...r, sound: 'default', schedule: { at } })) })
   } catch {
     sent = ''
   }

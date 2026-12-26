@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { USUAL, askToRemind, canRemind, leaveToRemind, type Leave } from '../lib/remind'
 import { setState, useStore } from '../lib/store'
+import { Icon } from './bits'
 
 /** Switch and time of the daily reminder. iOS is asked only when it is switched on. */
 export function Remind() {
@@ -39,13 +40,13 @@ export function Remind() {
           <input type="time" value={remind} onChange={(e) => e.target.value && setState({ remind: e.target.value.slice(0, 5) })} />
         </label>
       )}
-      <p role="status">
-        {leave === 'denied' && (
-          <>
-            iPhone 沒有允許通知。打開 <a href="app-settings:">iPhone 設定裡的小狐狸日文</a>，點「通知」，打開「允許通知」，再回來開啟。
-          </>
-        )}
-      </p>
+      <p role="status">{leave === 'denied' && 'iPhone 沒有允許通知。到 iPhone 設定點「通知」，打開「允許通知」，再回來開啟。'}</p>
+      {leave === 'denied' && (
+        <a href="app-settings:">
+          打開 iPhone 設定
+          <Icon name="next" />
+        </a>
+      )}
     </fieldset>
   )
 }

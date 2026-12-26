@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { stopAll, unlock } from '../lib/audio'
-import { buildPractice, kanjiOf, loadDictionary, lookUp, settled, starred, type Dictionary as Book, type Entry } from '../lib/study/dictionary'
+import { buildPractice, kanjiOf, loadDictionary, lookInside, lookUp, meaningOf, settled, starred, type Dictionary as Book, type Entry } from '../lib/study/dictionary'
 import type { StudyEx } from '../lib/study/exam'
 import { choicesOf, swapped } from '../lib/study/life'
 import { plain } from '../lib/study/ruby'
@@ -21,7 +21,7 @@ const about = (e: Entry) => (e.level ? `${e.level.toUpperCase()} ${KIND[e.kind]}
 const TRY = ['謝謝', '駅', 'たべる', 'gakkou']
 
 /** Looks up what the app teaches, by Chinese, kanji, kana or Latin letters, and keeps what is starred. */
-export function Dictionary({ onClose }: { onClose: () => void }) {
+export function Dictionary({ onClose, onRound }: { onClose: () => void; onRound: (under: boolean) => void }) {
   const { got: book, failed, again } = useScenes(loadDictionary)
   const { stars } = useStore()
   const [typed, setTyped] = useState('')
@@ -29,10 +29,19 @@ export function Dictionary({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState<Entry[]>([])
   const [round, setRound] = useState<{ list: StudyEx[]; n: number } | null>(null)
   const field = useRef<HTMLInputElement>(null)
-  const settling = useSettling(round === null)
-  const found = useMemo(() => (book ? lookUp(book, typed) : []), [book, typed])
+  const body = useRef<HTMLDivElement>(null)
   const asked = settled(typed)
-  const kept = book && starred(book, stars)
+  const found = useMemo(() => (book ? lookUp(book, asked) : []), [book, asked])
+  const inside = useMemo(() => (book && asked && !found.length ? lookInside(book, asked) : []), [book, asked, found])
+  const kept = book ? starred(book, stars) : []
+  // What loses its star stays until the page is left: the next one would slide under the finger.
+  const rows = useRef<Entry[]>([])
+  rows.current = asked || round ? [] : [...kept.filter((e) => !rows.current.includes(e)), ...rows.current]
+  const settling = useSettling(round === null)
+  // Suggestions make way for what they find.
+  const changing = useSettling(asked ? 'found' : 'kept')
+  useEffect(() => void body.current?.scrollTo(0, 0), [asked])
+  useEffect(() => (onRound(round !== null), () => onRound(false)), [round === null]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const practise = () => {
     unlock()
@@ -61,7 +70,7 @@ export function Dictionary({ onClose }: { onClose: () => void }) {
             </span>
             <span className="find-what">
               <Jp text={e.jp} ruby />
-              <span>{e.zh}</span>
+              <span>{meaningOf(e)}</span>
             </span>
             <small>{about(e)}</small>
           </button>
@@ -86,8 +95,8 @@ export function Dictionary({ onClose }: { onClose: () => void }) {
           )}
         </label>
       </form>
-      {/* The keyboard goes as soon as the list is moved. A new query starts at the top. */}
-      <div className="find-body" key={asked ? 'found' : 'kept'} onTouchMove={() => field.current?.blur()}>
+      {/* The keyboard goes as soon as the list is moved. */}
+      <div className={`find-body ${changing}`} ref={body} onTouchMove={() => field.current?.blur()}>
         {!book ? (
           <div className="find-none" role="status">
             {failed ? (
@@ -106,7 +115,12 @@ export function Dictionary({ onClose }: { onClose: () => void }) {
           <>
             {found.length > 0 ? (
               list(found)
-            ) : /^[a-z]$/.test(asked) ? null : (
+            ) : /^[a-z]{1,2}$/.test(asked) ? null : inside.length ? (
+              <>
+                <h2 className="find-inside">沒有完全一樣的，先看看裡面的字</h2>
+                {list(inside)}
+              </>
+            ) : (
               <div className="find-none">
                 <span>
                   <Fox mood="still" />
@@ -119,18 +133,18 @@ export function Dictionary({ onClose }: { onClose: () => void }) {
               {found.length > MOST ? `先列出最接近的 ${MOST} 個，多打一個字會更準。` : found.length ? `找到 ${found.length} 個` : ''}
             </p>
           </>
-        ) : kept!.length ? (
+        ) : rows.current.length ? (
           <>
             <div className="find-kept">
               <h2>
-                收藏<small className="soft">{kept!.length} 個</small>
+                收藏<small className="soft">{kept.length} 個</small>
               </h2>
-              <button className="main" onClick={practise}>
+              <button className="main" disabled={!kept.length} onClick={practise}>
                 練習收藏
               </button>
             </div>
-            {list(kept!)}
-            {kept!.length > MOST && <p className="legend">先列出最新的 {MOST} 個，其他的用查詢找得到。</p>}
+            {list(rows.current)}
+            {rows.current.length > MOST && <p className="legend">先列出最新的 {MOST} 個，其他的用查詢找得到。</p>}
           </>
         ) : (
           <div className="find-none">
@@ -183,9 +197,20 @@ function Details({ e, book, from, onBack, onOpen }: { e: Entry; book: Book; from
             <SayLine text={e.jp} />
           </div>
           <p>
-            <b className="mean">{e.zh}</b>
+            <b className="mean">{meaningOf(e)}</b>
             {word?.pos && POS[word.pos] && <small className="soft ex-pos">{POS[word.pos]}</small>}
           </p>
+          {e.also.jp.length > 0 && (
+            <p>
+              也寫成{' '}
+              {e.also.jp.map((jp, i) => (
+                <span key={jp}>
+                  {i > 0 && '、'}
+                  <Jp text={jp} ruby />
+                </span>
+              ))}
+            </p>
+          )}
           {word?.note && (
             <p className="ex-note">
               <Zh text={word.note} />

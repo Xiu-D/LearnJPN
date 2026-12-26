@@ -1257,7 +1257,14 @@ small {
   color: var(--soft);
 }
 .group a {
+  clear: both;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  border-top: 1px solid var(--line);
   color: inherit;
+  text-decoration: none;
 }
 .group p:empty {
   display: none;

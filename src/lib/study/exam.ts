@@ -306,6 +306,31 @@ function stem(w: StudyWord, s: Stem): Jp | null {
   return body + (s === 'te' ? te : te.replace('て', 'た').replace('で', 'だ'))
 }
 /** The given form of `w`, taken over by each of the others; null when the form is not one we know. */
+/** The forms in which a learner meets a word, for looking it up: 食べます, 食べた, 高くない, 静かな. */
+export function formsOf(w: StudyWord): Jp[] {
+  if (isVerb(w)) {
+    const add = (s: Stem, ...ends: string[]) => {
+      const own = stem(w, s)
+      return own === null ? [] : ends.map((e) => own + e)
+    }
+    const can = w.pos === '動2' ? add('dict', '').map((d) => d.slice(0, -1) + 'られ') : /する$/.test(w.jp) ? [w.jp.slice(0, -2) + 'でき'] : w.pos === '動1' ? add('ba', '') : []
+    return [
+      ...add('i', 'ます', 'ました', 'ません', 'ませんでした', 'ましょう', 'たい', 'ながら'),
+      ...add('te', '', 'います', 'いる', 'ください'),
+      ...add('ta', '', 'ら'),
+      ...add('a', 'ない', 'なかった', 'なくて'),
+      ...add('ba', 'ば'),
+      ...add('o', 'う'),
+      ...can.flatMap((c) => [c + 'る', c + 'ます']),
+    ]
+  }
+  if (w.pos === 'い形' && w.jp.endsWith('い')) {
+    // いい bends as よい does.
+    const body = w.jp.replace(/(\{良\|い\}|い)い$/, 'よい').slice(0, -1)
+    return ['く', 'くない', 'かった', 'くて', 'くなかった', 'ければ'].map((e) => body + e)
+  }
+  return w.pos === 'な形' ? ['な', 'に', 'で', 'だ', 'です'].map((e) => w.jp + e) : []
+}
 export function inForm(form: Jp, w: StudyWord, others: StudyWord[]): Jp[] | null {
   if (isVerb(w)) {
     for (const s of ['dict', 'te', 'ta', 'i', 'a', 'ba', 'o'] as Stem[]) {

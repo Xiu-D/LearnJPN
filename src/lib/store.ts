@@ -119,11 +119,11 @@ export const answeredKana = (ch: string, skill: Skill, ok: boolean) => answered(
 export const sawWord = (w: string) => setState((s) => ({ words: { ...s.words, [w]: (s.words[w] ?? 0) + 1 } }))
 export const finish = (unit: string, stage: number) => setState((s) => ({ done: { ...s.done, [unit]: Math.max(s.done[unit] ?? 0, stage + 1) } }))
 
-/** Puts a star or takes it away. `keys` are the names of one thing, its own first. */
+/** Puts a star or takes it away. `keys` are the names of one thing, wherever it comes up. */
 export const star = (keys: string[], on: boolean) =>
   setState((s) => {
     const others = Object.entries(s.stars).filter(([k]) => !keys.includes(k))
-    return { stars: Object.fromEntries(on ? [...others, [keys[0]!, Date.now()]] : others) }
+    return { stars: Object.fromEntries(on ? [...others, ...keys.map((k) => [k, Date.now()] as const)] : others) }
   })
 
 export const NO_SONG: SongProgress = { title: false, last: 0, best: 0, quiz: 0 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { stopAll, unlock } from '../lib/audio'
 import { applyUpdate } from '../lib/update'
 import { Finder, Icon, useSettling } from './bits'
@@ -45,7 +45,8 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
   // The reminder opens what it is about, unless a lesson is under way.
-  useEffect(() => keepReminding(() => (setTab('review'), setChart(false), setPage((p) => (p?.t === 'find' ? null : p)))), [])
+  const practising = useRef(false)
+  useEffect(() => keepReminding(() => (setTab('review'), setChart(false), setPage((p) => (p?.t === 'find' && !practising.current ? null : p)))), [])
   const start = (p: Plan) => {
     unlock()
     stopAll()
@@ -71,7 +72,7 @@ export function App() {
   if (page?.t === 'mock') return <MockExam id={page.id} onClose={back} />
   if (page?.t === 'lifeDue') return <LifeReview list={page.list} onClose={back} />
   if (page?.t === 'examDue') return <ExamReview list={page.list} onClose={back} />
-  if (page?.t === 'find') return <Dictionary onClose={back} />
+  if (page?.t === 'find') return <Dictionary onClose={back} onRound={(under) => (practising.current = under)} />
   const open = (t: 'song' | 'scene' | 'step' | 'mock') => (id: string) => {
     unlock()
     stopAll()

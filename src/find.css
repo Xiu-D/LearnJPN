@@ -144,6 +144,10 @@
 .find-kept .main {
   width: auto;
 }
+.find-inside {
+  padding-bottom: 12px;
+  font-size: 1.1rem;
+}
 .find-none {
   display: grid;
   justify-items: center;

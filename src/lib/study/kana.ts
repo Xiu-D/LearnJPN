@@ -47,9 +47,31 @@ const VOWEL: [RegExp, RegExp][] = [
   [/[えけげせぜてでねへべぺめれぇ]/, /[えい]/],
   [/[おこごそぞとどのほぼぽもよろをょぉ]/, /[おう]/],
 ]
-/** Without what the ear misses: long vowels, small っ, は said わ. "tokyo" then finds とうきょう. */
-export function loosely(kana: string): string {
+const LONG_AS = 'あいうえお'
+/** ー written out: こーひー is こおひい, as it is typed in Latin letters. */
+export function spread(kana: string): string {
   let out = ''
-  for (const c of kana.replace(/は$/, 'わ').replace(/[っー]/g, '').replace(/を/g, 'お').replace(/ぢ/g, 'じ').replace(/づ/g, 'ず')) if (!VOWEL.some(([before, same]) => before.test(out.at(-1) ?? '') && same.test(c))) out += c
+  for (const c of kana) out += c === 'ー' ? (LONG_AS[VOWEL.findIndex(([before]) => before.test(out.at(-1) ?? ''))] ?? '') : c
+  return out
+}
+
+const SMALL = { ゃ: 'や', ゅ: 'ゆ', ょ: 'よ' } as Record<string, string>
+/**
+ * Without what the ear misses: long vowels, small っ, は said わ. "tokyo" then finds とうきょう. And without what Latin letters
+ * leave open: "kinyoubi" can be きにょうび or きんようび, "paatii" ends in ち or てぃ.
+ */
+export function loosely(kana: string): string {
+  const same = kana
+    .replace(/は$/, 'わ')
+    .replace(/[っー]/g, '')
+    .replace(/を/g, 'お')
+    .replace(/てぃ/g, 'ち')
+    .replace(/でぃ|ぢ/g, 'じ')
+    .replace(/づ/g, 'ず')
+    .replace(/に([ゃゅょ])/g, (_, c: string) => `ん${SMALL[c]}`)
+    .replace(/[なにぬねの]/g, (c) => `ん${LONG_AS['なにぬねの'.indexOf(c)]}`)
+    .replace(/んん/g, 'ん')
+  let out = ''
+  for (const c of same) if (!VOWEL.some(([before, long]) => before.test(out.at(-1) ?? '') && long.test(c))) out += c
   return out
 }

@@ -43,7 +43,9 @@ touch_test() {
   TEST_RUNNER_OUT="$out" xcodebuild test -project build/touch/Touch.xcodeproj -scheme Touch -destination "id=$phone" -derivedDataPath build/touch/build "-only-testing:Touch/$1" 2>&1 |
     grep -E "TOUCH|error:|passed|\*\* TEST"
 }
-touch_test TouchTest
+# Whatever fails here, the rest still runs and tells more.
+failed=
+touch_test TouchTest || failed=1
 # A new phone with two cards due and the reminder a few minutes from now, brought back from the copy that keep.ts makes.
 xcrun simctl uninstall "$phone" $id
 xcrun simctl install "$phone" "$app"
@@ -54,7 +56,7 @@ import json, os, plistlib, sys
 state = {"v": 1, "hideInstall": True, "done": {"h-a": 0}, "cards": {c + ":read": {"box": 1, "due": 1} for c in "あい"}, "remind": os.environ["AT"]}
 plistlib.dump({"CapacitorStorage.learnjpn": json.dumps(state)}, open(sys.argv[1], "wb"))
 PY
-touch_test RemindTest
+touch_test RemindTest || failed=1
 
 # The same app with the self-test page in it.
 VITE_SELFTEST=1 npx vite build --logLevel error
@@ -82,3 +84,4 @@ cat "$out/selftest.json"
 node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1]))
   if (r.platform !== "ios" || !r.canHear || !r.clips || r.clips.bad.length || !r.lines || r.lines.bad.length || r.notFound || !r.wrote || !r.done) { console.error("self-test failed"); process.exit(1) }' "$out/selftest.json"
+[ -z "$failed" ]

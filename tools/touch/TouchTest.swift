@@ -77,8 +77,12 @@ final class TouchTest: XCTestCase {
         turnReminderOn(page, answer: ["Don’t Allow", "Don't Allow", "不允許"])
         let link = page.links.firstMatch
         XCTAssert(link.waitForExistence(timeout: 10), "says nothing when refused")
+        sleep(1)
+        picture("remind-refused")
         link.tap()
-        XCTAssert(XCUIApplication(bundleIdentifier: "com.apple.Preferences").wait(for: .runningForeground, timeout: 20), "does not lead to the settings")
+        let there = XCUIApplication(bundleIdentifier: "com.apple.Preferences").wait(for: .runningForeground, timeout: 20)
+        picture("remind-settings")
+        XCTAssert(there, "does not lead to the settings")
     }
 
     func testTwoFingersApart() { keeps("歌曲", times: 1) { page.pinch(withScale: 2.5, velocity: 3) } }
