@@ -489,6 +489,11 @@ function ask(k: Known, skill: 'read' | 'listen', item: string, box: number, rng:
   const p = k.point!
   return box >= 2 && rng() < 0.5 ? askOrder(p, Math.floor(rng() * p.order.length), rng) : askForm(p, Math.floor(rng() * p.quiz.length), rng)
 }
+/** A question about one item of a level, whether or not it is due. */
+export const askItem = (data: LevelData, item: string, skill: 'read' | 'listen', box: number, rng: Rng = Math.random): StudyEx[] => {
+  const known = itemsOf(data).get(item)
+  return known ? ask(known, skill, item, box, rng) : []
+}
 
 /** Cards of these levels that are due, the longest overdue first. */
 export function dueStudy(cards: Cards, today: number, data: LevelData[]) {

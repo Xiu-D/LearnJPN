@@ -10,9 +10,10 @@ import type { LifeStep } from '../lib/study/life'
 import { forgetMocks } from '../lib/study/mock'
 import { examDue, examReview, lifeDue, lifeReview } from '../lib/study/review'
 import { fromBackup, getState, nextUnit, reset, setState, stagesDone, tailsOf, useStore } from '../lib/store'
-import { Icon, SayButton, Sheet, useSettling } from './bits'
+import { FindButton, Icon, SayButton, Sheet, useSettling } from './bits'
 import { Fox } from './Fox'
 import { Mountain, showGate } from './Mountain'
+import { Remind } from './Remind'
 import type { Plan } from './Session'
 import { Lantern, View } from './shrine'
 import { Blend, StrokeAnim } from './Strokes'
@@ -64,6 +65,7 @@ export function Learn({ start, picked, setPicked, onChart }: { start: Start; pic
             先加到主畫面
           </button>
         )}
+        <FindButton />
         <button className="round learn-chart" aria-label="五十音表" onClick={onChart}>
           <span className="kana" aria-hidden="true">
             あ
@@ -279,6 +281,7 @@ export function Review({ start, onExam, onLife }: { start: Start; onExam: (list:
     <div className="screen">
       <header className="title">
         <h1>複習</h1>
+        <FindButton />
       </header>
       <section className="due dusk">
         <View gates={false} />
@@ -327,6 +330,7 @@ export function Review({ start, onExam, onLife }: { start: Start; onExam: (list:
           ))}
         </ul>
       )}
+      <Remind />
       <section className="week">
         <h2>這七天答了幾題</h2>
         <div className="bars" role="group" aria-label="每天的答題數">
@@ -401,6 +405,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           <input type="checkbox" role="switch" checked={s.effects} onChange={(e) => (setState({ effects: e.target.checked }), cue('right', 1))} />
         </label>
       </fieldset>
+      <Remind />
       <fieldset className="group">
         <legend>課程</legend>
         <label>

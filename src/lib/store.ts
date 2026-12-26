@@ -27,6 +27,10 @@ export interface State {
   days: Record<string, number>
   songs: Record<string, SongProgress>
   study: Study
+  /** What was starred in the dictionary or on a card, and when; keys from study/content.ts. */
+  stars: Record<string, number>
+  /** Time of the daily reminder, "20:00"; null when there is none. */
+  remind: string | null
   voice: 'phone' | 'app'
   /** Sound effects, and taps in the hand in the iPhone app. */
   effects: boolean
@@ -34,7 +38,7 @@ export interface State {
   hideInstall: boolean
 }
 
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, songs: {}, study: freshStudy(), voice: 'app', effects: true, openAll: false, hideInstall: false })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, words: {}, days: {}, songs: {}, study: freshStudy(), stars: {}, remind: null, voice: 'app', effects: true, openAll: false, hideInstall: false })
 
 const isCard = (id: string) => {
   const [ch, skill] = id.split(':')
@@ -59,17 +63,19 @@ export function parse(text: string | null): State | null {
     const songs = Object.fromEntries(
       Object.entries(isRecord(raw.songs) ? raw.songs : {}).flatMap(([id, p]) => (isRecord(p) ? [[id, { title: p.title === true, last: count(p.last, 99), best: count(p.best, 99), quiz: count(p.quiz, 100) }]] : [])),
     )
-    return { ...fresh(), songs, study: parseStudy(raw.study), done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice, effects: raw.effects !== false, openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
+    const stars = Object.fromEntries(Object.entries(numbers(raw.stars)).filter(([key]) => /^[詞字文句]\|./.test(key)))
+    const remind = typeof raw.remind === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.remind) ? raw.remind : null
+    return { ...fresh(), songs, study: parseStudy(raw.study), stars, remind, done: numbers(raw.done), words: numbers(raw.words), days: numbers(raw.days), cards, voice, effects: raw.effects !== false, openAll: raw.openAll === true, hideInstall: raw.hideInstall === true }
   } catch {
     return null
   }
 }
 
-/** What a backup file brings back. One from before there were songs or the exam area says nothing about those: they stay as they are. */
+/** What a backup file brings back. One from before there were songs, the exam area or stars says nothing about those: they stay as they are. The reminder belongs to the phone. */
 export function fromBackup(text: string, now: State): State | null {
   const file = parse(text)
   const raw = file && (JSON.parse(text) as Partial<State>)
-  return file && { ...file, ...(raw!.songs ? {} : { songs: now.songs }), ...(raw!.study ? {} : { study: now.study }) }
+  return file && { ...file, remind: now.remind, ...(raw!.songs ? {} : { songs: now.songs }), ...(raw!.study ? {} : { study: now.study }), ...(raw!.stars ? {} : { stars: now.stars }) }
 }
 
 function read() {
@@ -95,7 +101,9 @@ export function setState(change: Partial<State> | ((s: State) => Partial<State>)
   }
   listeners.forEach((f) => f())
 }
-export const useStore = () => useSyncExternalStore((f) => (listeners.add(f), () => listeners.delete(f)), getState)
+/** Calls `f` after every change, until the result is called. */
+export const onState = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))
+export const useStore = () => useSyncExternalStore(onState, getState)
 /** Lyrics stay: the learner put them there, and each can be deleted in its song. */
 export const reset = () => (clearTaps(), setState(fresh()))
 
@@ -110,6 +118,13 @@ export function answered(card: string | null, ok: boolean) {
 export const answeredKana = (ch: string, skill: Skill, ok: boolean) => answered(cardId(ch, skill), ok)
 export const sawWord = (w: string) => setState((s) => ({ words: { ...s.words, [w]: (s.words[w] ?? 0) + 1 } }))
 export const finish = (unit: string, stage: number) => setState((s) => ({ done: { ...s.done, [unit]: Math.max(s.done[unit] ?? 0, stage + 1) } }))
+
+/** Puts a star or takes it away. `keys` are the names of one thing, its own first. */
+export const star = (keys: string[], on: boolean) =>
+  setState((s) => {
+    const others = Object.entries(s.stars).filter(([k]) => !keys.includes(k))
+    return { stars: Object.fromEntries(on ? [...others, [keys[0]!, Date.now()]] : others) }
+  })
 
 export const NO_SONG: SongProgress = { title: false, last: 0, best: 0, quiz: 0 }
 export const songDone = (id: string, change: (p: SongProgress) => Partial<SongProgress>) =>

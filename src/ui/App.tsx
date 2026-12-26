@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { stopAll, unlock } from '../lib/audio'
 import { applyUpdate } from '../lib/update'
-import { Icon, useSettling } from './bits'
+import { Finder, Icon, useSettling } from './bits'
+import { Dictionary } from './Dictionary'
 import { Exam } from './exam/Exam'
 import { ExamReview } from './exam/ExamReview'
 import { ExamSession } from './exam/ExamSession'
@@ -14,6 +15,7 @@ import { SongPage, Songs } from './songs/Songs'
 import { dayNumber, dueCards } from '../lib/srs'
 import type { StudyEx } from '../lib/study/exam'
 import type { LifeStep } from '../lib/study/life'
+import { keepReminding } from '../lib/remind'
 import { getState, stagesDone, useStore } from '../lib/store'
 
 const TABS = [
@@ -24,7 +26,7 @@ const TABS = [
   ['review', '複習'],
 ] as const
 type Tab = (typeof TABS)[number][0]
-type Page = { t: 'song' | 'scene' | 'step' | 'mock'; id: string } | { t: 'lifeDue'; list: LifeStep[] } | { t: 'examDue'; list: StudyEx[] }
+type Page = { t: 'song' | 'scene' | 'step' | 'mock'; id: string } | { t: 'lifeDue'; list: LifeStep[] } | { t: 'examDue'; list: StudyEx[] } | { t: 'find' }
 
 export function App() {
   const [tab, setTab] = useState<Tab>('learn')
@@ -42,6 +44,8 @@ export function App() {
     document.addEventListener('visibilitychange', f)
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
+  // The reminder opens what it is about, unless a lesson is under way.
+  useEffect(() => keepReminding(() => (setTab('review'), setChart(false), setPage((p) => (p?.t === 'find' ? null : p)))), [])
   const start = (p: Plan) => {
     unlock()
     stopAll()
@@ -67,37 +71,40 @@ export function App() {
   if (page?.t === 'mock') return <MockExam id={page.id} onClose={back} />
   if (page?.t === 'lifeDue') return <LifeReview list={page.list} onClose={back} />
   if (page?.t === 'examDue') return <ExamReview list={page.list} onClose={back} />
+  if (page?.t === 'find') return <Dictionary onClose={back} />
   const open = (t: 'song' | 'scene' | 'step' | 'mock') => (id: string) => {
     unlock()
     stopAll()
     setPage({ t, id })
   }
   return (
-    <div className={`app ${settling}`}>
-      {tab === 'learn' && (chart ? <Chart start={start} onBack={() => setChart(false)} /> : <Learn start={start} picked={unit} setPicked={setUnit} onChart={() => setChart(true)} />)}
-      {tab === 'exam' && (
-        <Exam
-          onOpen={open('step')}
-          mocks={(level) => (
-            <section>
-              <h2>模擬考</h2>
-              <MockList level={level} onOpen={open('mock')} />
-            </section>
-          )}
-        />
-      )}
-      {tab === 'life' && <Life onOpen={open('scene')} />}
-      {tab === 'song' && <Songs onOpen={open('song')} />}
-      {tab === 'review' && <Review start={start} onLife={(list) => setPage({ t: 'lifeDue', list })} onExam={(list) => setPage({ t: 'examDue', list })} />}
-      <nav className="tabs">
-        {TABS.map(([id, name]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (setTab(id), setChart(false))}>
-            <Icon name={id} />
-            {name}
-            {id === 'review' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
-          </button>
-        ))}
-      </nav>
-    </div>
+    <Finder value={() => setPage({ t: 'find' })}>
+      <div className={`app ${settling}`}>
+        {tab === 'learn' && (chart ? <Chart start={start} onBack={() => setChart(false)} /> : <Learn start={start} picked={unit} setPicked={setUnit} onChart={() => setChart(true)} />)}
+        {tab === 'exam' && (
+          <Exam
+            onOpen={open('step')}
+            mocks={(level) => (
+              <section>
+                <h2>模擬考</h2>
+                <MockList level={level} onOpen={open('mock')} />
+              </section>
+            )}
+          />
+        )}
+        {tab === 'life' && <Life onOpen={open('scene')} />}
+        {tab === 'song' && <Songs onOpen={open('song')} />}
+        {tab === 'review' && <Review start={start} onLife={(list) => setPage({ t: 'lifeDue', list })} onExam={(list) => setPage({ t: 'examDue', list })} />}
+        <nav className="tabs">
+          {TABS.map(([id, name]) => (
+            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (setTab(id), setChart(false))}>
+              <Icon name={id} />
+              {name}
+              {id === 'review' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
+            </button>
+          ))}
+        </nav>
+      </div>
+    </Finder>
   )
 }

@@ -211,6 +211,7 @@ async function areas() {
   await show('word', ...inUnit('words'))
   await show('grammar', ...inUnit('grammar'))
   await show('reading', ...inUnit('reading'))
+  await show('find', ['[aria-label="查單字"]'], ['.find-none li button', '駅'], ['.find-rows li > button', '駅'])
   await show('mock', exam, ['.mk-list button'], ['.mk-foot .main'], ['.mk-turn button:last-child'])
   await show('street', life)
   await show('talk', life, ['[data-shop=konbini]'], ['[data-part=talk]'], ['.lf-toggle', '中文'])

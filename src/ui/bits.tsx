@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { say } from '../lib/audio'
+import { cue, say } from '../lib/audio'
+import { star, useStore } from '../lib/store'
 import { Fox, type Mood } from './Fox'
 import { Flame } from './shrine'
 
@@ -20,6 +21,8 @@ const PATHS = {
   share: 'M12 15V4M8.500 7L12 3.500 15.500 7M7 11H5.500v9h13v-9H17',
   next: 'M9.500 5.500L16 12l-6.500 6.500',
   check: 'M5 12.500l4.500 4.500L19 7.500',
+  find: 'M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.300 15.300L20 20',
+  star: 'M12 3.600l2.600 5.300 5.800.800-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.800z',
 }
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
   <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">
@@ -30,6 +33,25 @@ export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
 export const SayButton = ({ text, big }: { text: string; big?: boolean }) => (
   <button className={`round ${big ? 'round-big' : ''}`} aria-label="播放發音" onClick={() => void say(text)}>
     <Icon name="sound" />
+  </button>
+)
+
+/** Keeps something for later: the dictionary lists what has a star and can ask about it. `keys` are from study/content.ts. */
+export function StarButton({ keys, name }: { keys: string[]; name: string }) {
+  const { stars } = useStore()
+  const on = keys.some((k) => k in stars)
+  return (
+    <button className="round star" aria-label={`收藏「${name}」`} aria-pressed={on} onClick={() => (cue('tap'), star(keys, !on))}>
+      <Icon name="star" />
+    </button>
+  )
+}
+
+/** Opens the dictionary; App says how. */
+export const Finder = createContext<() => void>(() => {})
+export const FindButton = () => (
+  <button className="round" aria-label="查單字" onClick={useContext(Finder)}>
+    <Icon name="find" />
   </button>
 )
 

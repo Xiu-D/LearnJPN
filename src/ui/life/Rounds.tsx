@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { cue, sayLine, stopAll } from '../../lib/audio'
+import { wordKey } from '../../lib/study/content'
 import type { Ask, LifeStep, Option } from '../../lib/study/life'
+import { plain } from '../../lib/study/ruby'
 import { answeredStudy } from '../../lib/study/store'
-import { Buddy, Cheer, Icon, useSettling } from '../bits'
+import { Buddy, Cheer, Icon, StarButton, useSettling } from '../bits'
 import type { Mood } from '../Fox'
 import { Burst } from '../shrine'
 import { Party } from '../Session'
@@ -130,6 +132,7 @@ const Meet = ({ word, onNext }: { word: Extract<LifeStep, { t: 'meet' }>['word']
             <Zh text={word.zh} />
           </span>
         </span>
+        <StarButton keys={[wordKey(word.jp)]} name={plain(word.jp)} />
         <LineButton text={word.jp} />
       </div>
       <button className="main" onClick={onNext}>

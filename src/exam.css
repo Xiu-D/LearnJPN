@@ -321,16 +321,31 @@
   --soft: var(--paper-soft);
   --tint: color-mix(in srgb, var(--lamp) 20%, var(--paper));
   --mark: var(--field);
+  --star-on: #b7791f;
 }
 .study .ex-foot {
   padding-top: 14px;
 }
 .ex-kanji {
-  display: grid;
-  grid-auto-flow: column;
-  justify-content: start;
+  display: flex;
   align-items: end;
   gap: 18px;
+}
+.ex-kanji .star {
+  align-self: start;
+  margin: -6px -8px 0 auto;
+}
+.ex-title {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+.ex-title h2 {
+  flex: 1;
+  min-width: 0;
+}
+.ex-title .star {
+  margin: -6px -8px 0 0;
 }
 .ex-kanji p {
   display: grid;

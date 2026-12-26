@@ -58,3 +58,9 @@ export const loadNumbers = once(async (_: 'all') => (await lifeFiles['../../../c
 export const wordItem = (level: Level | 'life', w: { jp: string }) => `${level}|${plain(w.jp)}|${reading(w.jp)}`
 export const kanjiItem = (level: Level, k: ExamKanji) => `${level}|字|${k.ch}`
 export const grammarItem = (p: GrammarPoint) => `${p.unit.slice(0, 2)}|文|${p.id}`
+
+/** Names for stars. A word has one name, wherever it comes up. */
+export const wordKey = (jp: string) => `詞|${plain(jp)}|${reading(jp)}`
+export const kanjiKey = (k: { ch: string }) => `字|${k.ch}`
+export const grammarKey = (p: { id: string }) => `文|${p.id}`
+export const phraseKey = (jp: string) => `句|${plain(jp)}|${reading(jp)}`

@@ -7,7 +7,7 @@ import { setStudy, useStudy } from '../../lib/study/store'
 import type { Level, UnitPlan } from '../../lib/study/types'
 import { dayNumber } from '../../lib/srs'
 import { stagesDone, useStore, type State } from '../../lib/store'
-import { Icon, Sheet, useSettling } from '../bits'
+import { FindButton, Icon, Sheet, useSettling } from '../bits'
 import { Lantern } from '../shrine'
 import { Share, doStep } from './ExamSession'
 import { CLOTH, GoalForm } from './Goal'
@@ -30,6 +30,7 @@ export function Exam({ onOpen, mocks }: { onOpen: (step: string) => void; mocks?
     <div className="screen ex-setup">
       <header className="title">
         <h1>檢定</h1>
+        <FindButton />
       </header>
       <p>準備日檢（JLPT），先選一本御朱印帳。每學完一個單元蓋一個章，蓋滿 24 個就準備好了。</p>
       {!readsHiragana(s) && <Hint />}
@@ -58,6 +59,7 @@ function Book({ level, onOpen, mocks }: { level: Level; onOpen: (step: string) =
     <div className={`screen ex-home ${settling}`} style={paint(CLOTH[level])}>
       <header className="title">
         <h1>{level.toUpperCase()} 檢定</h1>
+        <FindButton />
         <button className="round" aria-label="改級數或考試日" onClick={() => setSheet('goal')}>
           <Icon name="gear" />
         </button>

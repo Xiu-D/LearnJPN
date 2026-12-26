@@ -31,6 +31,15 @@ describe('saved data', () => {
     expect(fromBackup(JSON.stringify(parse('{"v":1}')), now)).toMatchObject({ done: {}, songs: {}, study: { level: null } })
     expect(fromBackup('[]', now)).toBeNull()
   })
+  it('keeps stars, and drops what is none', () => {
+    const s = parse(JSON.stringify({ v: 1, stars: { '詞|桜|さくら': 5, '字|学': 'x', constructor: 3, '句|': 1 }, remind: '07:05' }))!
+    expect(s).toMatchObject({ stars: { '詞|桜|さくら': 5 }, remind: '07:05' })
+    expect(Object.keys(s.stars)).toEqual(['詞|桜|さくら'])
+    for (const remind of ['24:00', '7:05', 5, '20:00:00']) expect(parse(JSON.stringify({ v: 1, remind }))!.remind).toBeNull()
+    // A backup from before there were stars takes none away, and the reminder stays as this phone has it.
+    expect(fromBackup('{"v":1,"remind":"20:00"}', s)).toMatchObject({ stars: s.stars, remind: '07:05' })
+    expect(fromBackup(JSON.stringify(parse('{"v":1}')), s)).toMatchObject({ stars: {}, remind: '07:05' })
+  })
   it('refuses foreign files', () => {
     for (const t of [null, '', '{', '[]', '{"v":2}', 'null']) expect(parse(t)).toBeNull()
   })

@@ -4,7 +4,7 @@ import { LEVELS, TRACKS, isKnown, kanaOfSong, trackOf, type Track } from '../../
 import { parseLyrics } from '../../lib/songs-lyrics'
 import { useNotes, type SongNotes } from '../../lib/songs-store'
 import { NO_SONG, useStore, type State } from '../../lib/store'
-import { Icon, useSettling } from '../bits'
+import { FindButton, Icon, useSettling } from '../bits'
 import type { Plan } from '../Session'
 import { Lantern, View as Hills } from '../shrine'
 import { Catch } from './Catch'
@@ -37,6 +37,7 @@ export function Songs({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="screen sg-list-page">
       <header className="title">
         <h1>歌曲</h1>
+        <FindButton />
       </header>
       <button className="sg-hero dusk" onClick={open(next)}>
         <Hills gates={false} />

@@ -88,6 +88,7 @@
   --stone-pale: #e5ebe6;
   --sun: #fff6d6;
   --star: transparent;
+  --star-on: #b7791f;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -152,6 +153,7 @@
     --stone-pale: #93a2b1;
     --sun: #f6ecc8;
     --star: #dfe8ff;
+    --star-on: #ffc85c;
   }
 }
 /* Evening, for what has been achieved: the same in light and dark mode. */
@@ -320,6 +322,16 @@ small {
   height: 48px;
   border-radius: 50%;
   background: var(--tint);
+}
+.star {
+  background: none;
+  color: var(--soft);
+}
+.star[aria-pressed='true'] {
+  color: var(--star-on);
+}
+.star[aria-pressed='true'] .icon {
+  fill: currentColor;
 }
 .round-clear {
   background: none;
@@ -852,11 +864,15 @@ small {
 .learn-top > * {
   pointer-events: auto;
 }
+.lf .learn-top {
+  justify-content: end;
+}
 .learn-chart .kana {
   font-size: 1.5rem;
   line-height: 1;
 }
-.title .round + h1 {
+.title .round + h1,
+.title h1:has(+ .round) {
   margin-inline-end: auto;
 }
 .learn-top .round,
@@ -889,7 +905,12 @@ small {
 .count small {
   color: var(--soft);
 }
+.learn-top:has(.install) {
+  flex-wrap: wrap;
+}
 .install {
+  /* A row of its own below the others. */
+  order: 1;
   overflow: hidden;
   padding-inline: 12px 14px;
   font-size: 0.95rem;
@@ -1235,6 +1256,9 @@ small {
   font-size: 0.9rem;
   color: var(--soft);
 }
+.group a {
+  color: inherit;
+}
 .group p:empty {
   display: none;
 }
@@ -1268,6 +1292,22 @@ small {
   .group [role='switch'] {
     background-image: radial-gradient(circle, #14203a 12px, transparent 13px);
   }
+}
+.group input[type='time'] {
+  min-width: 6.2em;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--panel);
+  color: inherit;
+  color-scheme: light dark;
+  font: inherit;
+  font-size: max(1.2rem, 16px);
+  text-align: center;
+}
+.screen > .remind {
+  margin-top: 14px;
 }
 .group .file input {
   position: absolute;

@@ -1,0 +1,226 @@
+/* The dictionary: a search field that stays, and below it what was starred or found. */
+.find {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.find form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(100%, 592px);
+  margin-inline: auto;
+  padding: calc(var(--safe-t) + 10px) 16px 10px 6px;
+}
+.find label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding-inline-start: 14px;
+  border: 2px solid var(--line);
+  border-radius: 25px;
+  background: var(--panel);
+}
+.find label > .icon {
+  color: var(--soft);
+}
+.find label:focus-within {
+  border-color: var(--focus);
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: max(1.1rem, 16px);
+  appearance: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.find input:focus {
+  outline: none;
+}
+.find input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.find input::-webkit-search-cancel-button {
+  display: none;
+}
+.find label button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--soft);
+}
+.find label button .icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+.find-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--safe-b) + 24px);
+}
+.find-body > * {
+  width: min(100% - 32px, 560px);
+  margin-inline: auto;
+}
+.find-body > .legend {
+  padding-block: 12px;
+  text-align: center;
+}
+.find-rows {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--panel);
+}
+.find-rows li {
+  display: flex;
+  align-items: center;
+}
+.find-rows li + li {
+  border-top: 1px solid var(--line);
+}
+.find-rows li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 8px 0 8px 16px;
+  text-align: start;
+}
+.find-rows .pic {
+  flex: none;
+  font-size: 1.6rem;
+}
+.find-rows .pic:empty {
+  display: none;
+}
+.find-what {
+  flex: 1;
+  min-width: 0;
+}
+.find-what .jp {
+  display: block;
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+.find-what .jp:has(rt) {
+  line-height: 1.9;
+}
+.find-what > span:last-child {
+  display: block;
+  line-height: 1.4;
+}
+.find-rows small {
+  flex: none;
+  color: var(--soft);
+}
+.find-kept {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 8px 14px;
+}
+.find-kept h2 {
+  font-size: 1.5rem;
+}
+.find-kept h2 small {
+  margin-inline-start: 0.6em;
+  font-size: 1rem;
+}
+.find-kept .main {
+  width: auto;
+}
+.find-none {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-top: 5vh;
+  text-align: center;
+}
+.find-none > span {
+  width: 132px;
+}
+.find-none h2 {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.find-none p {
+  max-width: 24em;
+  color: var(--soft);
+}
+.find-none ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 8px;
+}
+.find-none li button {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 23px;
+  background: var(--panel);
+  box-shadow: 0 2px 0 var(--edge);
+}
+
+/* One entry, on a sheet */
+.find-page {
+  display: grid;
+  gap: 14px;
+}
+.find-page > * {
+  min-width: 0;
+}
+.find-from {
+  justify-self: start;
+  margin-top: -8px;
+}
+.find-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.find-head h3 {
+  flex: 1;
+  min-width: 0;
+}
+.find-head .pic {
+  margin-inline-end: 0.35em;
+}
+.find-page h3:not(.ex-pattern, .ex-sentence) {
+  font-size: 1rem;
+  color: var(--soft);
+}
+.find-kanji {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+.find-kanji button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 14px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+.find-kanji .kana {
+  font-size: 1.6rem;
+  line-height: 1.3;
+}

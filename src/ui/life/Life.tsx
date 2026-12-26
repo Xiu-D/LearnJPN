@@ -5,7 +5,7 @@ import { PARTS, inkOn, lifeProgress, nextScene, partId, phraseSteps, replySteps,
 import { lifeDue, lifeReview } from '../../lib/study/review'
 import { finishStep, useStudy } from '../../lib/study/store'
 import type { Scene } from '../../lib/study/types'
-import { Icon, useSettling } from '../bits'
+import { FindButton, Icon, useSettling } from '../bits'
 import { Fox } from '../Fox'
 import { Lantern } from '../shrine'
 import { Jp, Waiting, Zh, lookOf, useScenes } from './bits'
@@ -34,6 +34,9 @@ export function Life({ onOpen }: { onOpen: (id: string) => void }) {
   const { lit, count } = lifeProgress(study, next)
   return (
     <div className="learn lf">
+      <header className="learn-top">
+        <FindButton />
+      </header>
       <Street scenes={scenes} study={study} next={next} onOpen={open} />
       <section className="dock">
         <div className="dock-in lf-dock">

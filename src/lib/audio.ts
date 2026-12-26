@@ -159,8 +159,12 @@ export const say = (text: string, source = getState().voice) =>
   // A lone は or へ can be read as a particle; katakana cannot.
   speak(clipOf(text), KANA.has(text) ? toKatakana(text) : (WORDS.get(text)?.jp ?? text), source)
 
+/** Clips of words from the kana lessons and songs, by the way study/dictionary.ts writes them. */
+const lent = new Map<string, string>()
+export const lend = (text: string, clip: string) => void lent.set(text, clip)
+
 /** Says text from content/exam or content/life, readings and marks included. Resolves when it has been said or cut short; false when nothing could be heard. */
-export const sayLine = (text: string, voice: Voice = 'a', source = getState().voice) => speak(`say/${sayId(text, voice)}.mp3`, plain(text), source)
+export const sayLine = (text: string, voice: Voice = 'a', source = getState().voice) => speak(lent.get(text) ?? `say/${sayId(text, voice)}.mp3`, plain(text), source)
 
 async function speak(clip: string, written: string, source: 'phone' | 'app'): Promise<boolean> {
   stopAll()

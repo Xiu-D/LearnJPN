@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { cue, sayLine } from '../../lib/audio'
 import type { StudyEx, StudyWord } from '../../lib/study/exam'
 import { answerVoice } from '../../lib/study/mock'
+import { grammarKey, kanjiKey, wordKey } from '../../lib/study/content'
 import { plain, reading } from '../../lib/study/ruby'
-import { Icon, useSettling } from '../bits'
+import type { ExamKanji, GrammarPoint } from '../../lib/study/types'
+import { Icon, StarButton, useSettling } from '../bits'
 import { Hang, Panel } from '../exercises'
 import { Burst } from '../shrine'
 import { Jp, SayLine, Zh } from './Jp'
@@ -41,7 +43,7 @@ const Next = ({ onClick }: { onClick: () => void }) => (
   </button>
 )
 
-const POS: Partial<Record<NonNullable<StudyWord['pos']>, string>> = { 名: '名詞', 動1: '第一類動詞', 動2: '第二類動詞', 動3: '第三類動詞', い形: 'い形容詞', な形: 'な形容詞', 副: '副詞', 代: '代名詞', 數量: '數量詞', 疑問: '疑問詞', 連體: '連體詞', 接續: '接續詞', 感: '感嘆詞', 接頭尾: '接頭、接尾詞' }
+export const POS: Partial<Record<NonNullable<StudyWord['pos']>, string>> = { 名: '名詞', 動1: '第一類動詞', 動2: '第二類動詞', 動3: '第三類動詞', い形: 'い形容詞', な形: 'な形容詞', 副: '副詞', 代: '代名詞', 數量: '數量詞', 疑問: '疑問詞', 連體: '連體詞', 接續: '接續詞', 感: '感嘆詞', 接頭尾: '接頭、接尾詞' }
 
 export function Meet({ ex, onNext }: Props<'meet'>) {
   const { jp, zh, pos, note, ex: example, pic } = ex.word
@@ -64,6 +66,7 @@ export function Meet({ ex, onNext }: Props<'meet'>) {
             <b className="mean">{zh}</b>
             {pos && POS[pos] && <small className="soft ex-pos">{POS[pos]}</small>}
           </span>
+          <StarButton keys={[wordKey(jp)]} name={plain(jp)} />
           <SayLine text={jp} />
         </div>
         {note && (
@@ -78,7 +81,7 @@ export function Meet({ ex, onNext }: Props<'meet'>) {
   )
 }
 
-const Line = ({ jp, zh, voice }: { jp: string; zh?: string; voice?: 'a' | 'b' }) => (
+export const Line = ({ jp, zh, voice }: { jp: string; zh?: string; voice?: 'a' | 'b' }) => (
   <div className="ex-line">
     <p>
       <Jp text={jp} />
@@ -235,12 +238,11 @@ const Leaf = ({ onNext, children }: { onNext: () => void; children: React.ReactN
   </>
 )
 
-export function KanjiCard({ ex, onNext }: Props<'kanji'>) {
-  const { ch, zh, trad, on, kun, words, tip } = ex.kanji
+export function KanjiFacts({ kanji }: { kanji: ExamKanji }) {
+  const { ch, zh, trad, on, kun, words, tip } = kanji
   const differs = trad && trad !== ch
-  useSayOnce(words[0]?.[0] ?? null)
   return (
-    <Leaf onNext={onNext}>
+    <>
       <div className="ex-kanji">
         <p>
           <strong className="kana" lang="ja">
@@ -255,6 +257,7 @@ export function KanjiCard({ ex, onNext }: Props<'kanji'>) {
           </p>
         )}
         <h2>{zh}</h2>
+        <StarButton keys={[kanjiKey(kanji)]} name={ch} />
       </div>
       <dl className="ex-readings">
         {on.length > 0 && (
@@ -291,17 +294,28 @@ export function KanjiCard({ ex, onNext }: Props<'kanji'>) {
           <Zh text={tip} />
         </p>
       )}
+    </>
+  )
+}
+export function KanjiCard({ ex, onNext }: Props<'kanji'>) {
+  useSayOnce(ex.kanji.words[0]?.[0] ?? null)
+  return (
+    <Leaf onNext={onNext}>
+      <KanjiFacts kanji={ex.kanji} />
     </Leaf>
   )
 }
 
-export function GrammarCard({ ex, onNext }: Props<'grammar'>) {
-  const { title, zh, form, explain, watch, ex: examples } = ex.point
+export function GrammarFacts({ point }: { point: GrammarPoint }) {
+  const { title, zh, form, explain, watch, ex: examples } = point
   return (
-    <Leaf onNext={onNext}>
-      <h2 className="ex-pattern">
-        <Jp text={title} />
-      </h2>
+    <>
+      <div className="ex-title">
+        <h2 className="ex-pattern">
+          <Jp text={title} />
+        </h2>
+        <StarButton keys={[grammarKey(point)]} name={plain(title)} />
+      </div>
       <p className="mean">{zh}</p>
       <p className="ex-form">
         <Zh text={form} />
@@ -317,9 +331,14 @@ export function GrammarCard({ ex, onNext }: Props<'grammar'>) {
           <Zh text={watch} />
         </p>
       )}
-    </Leaf>
+    </>
   )
 }
+export const GrammarCard = ({ ex, onNext }: Props<'grammar'>) => (
+  <Leaf onNext={onNext}>
+    <GrammarFacts point={ex.point} />
+  </Leaf>
+)
 
 export function Order({ ex, onAnswer }: Props<'order'>) {
   const [slots, setSlots] = useState<number[]>([])

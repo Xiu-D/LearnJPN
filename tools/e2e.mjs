@@ -84,7 +84,7 @@ async function open(name, options = {}, state, init, arg) {
   const shot = async (n) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     check(wide <= 0, `${name}/${n}: scrolls sideways by ${wide}px`)
-    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .lf-scroll *, .mk-scroll *, .ex-leaf *, .study .exercise:has(~ .verdict) *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
+    const cut = await page.evaluate(() => [...document.querySelectorAll('button:not(.sg-list *, .sg-scroll *, .sg-work *, .shelf *, .grid50 *, .hero *, .screen *, .sheet *, .find-body *, .lf-scroll *, .mk-scroll *, .ex-leaf *, .study .exercise:has(~ .verdict) *)')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1) && !b.classList.contains('gone') }).map((b) => b.textContent || b.ariaLabel))
     check(!cut.length, `${name}/${n}: off screen: ${cut}`)
     if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` })
   }
@@ -828,6 +828,102 @@ const jobs = {
     await Promise.all([exam('exam', 'n5', { viewport: small }), exam('exam-dark', 'n4', { viewport: large, colorScheme: 'dark' })])
   },
   /** Every step of one song, with a stand-in for YouTube's player. */
+  /** Finds words by every way of writing them, stars some on three kinds of page and practises only those. */
+  async search() {
+    const state = { done: { 'h-a': 1 }, study: { ruby: true } }
+    await Promise.all([['search', {}], ['search-small', { viewport: { width: 320, height: 568 } }], ['search-dark', { colorScheme: 'dark' }]].map(async ([name, o]) => {
+      const { ctx, page, shot } = await open(name, o, state)
+      const heard = []
+      page.on('request', (r) => r.url().includes('/audio/') && heard.push(r.url().split('/audio/')[1]))
+      const saved = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('learnjpn')).stars))
+      const find = page.getByRole('button', { name: '查單字' })
+      for (const tab of ['檢定', '生活', '歌曲', '複習', '假名']) {
+        await page.getByRole('button', { name: tab, exact: true }).click()
+        await find.waitFor()
+        await page.waitForTimeout(500)
+        await shot(`tab-${['檢定', '生活', '歌曲', '複習', '假名'].indexOf(tab)}`)
+      }
+      await find.click()
+      await page.getByText('想查什麼？').waitFor()
+      await page.waitForTimeout(500)
+      await shot('empty')
+      await page.getByRole('button', { name: '謝謝' }).click()
+      const field = page.getByRole('searchbox')
+      const row = page.locator('.find-rows li')
+      check((await row.first().innerText()).includes('ありがとう'), `${name}: 謝謝 finds ${await row.first().innerText()}`)
+      for (const [typed, first] of [['家', '家'], ['taberu', '食べる'], ['學校', '学校'], ['コーヒー', 'コーヒー'], ['学校b', '']]) {
+        await field.fill(typed)
+        const text = await row.first().evaluate((li) => [...li.querySelectorAll('.jp')].map((x) => { const c = x.cloneNode(true); c.querySelectorAll('rt').forEach((rt) => rt.remove()); return c.textContent }).join())
+        check(text.includes(first), `${name}: ${typed} finds ${text}`)
+      }
+      await field.fill('食')
+      await page.waitForTimeout(200)
+      await shot('found')
+      await field.fill('qqqq')
+      await page.getByText('找不到「qqqq」').waitFor()
+      await shot('none')
+      await field.fill('人')
+      await page.waitForTimeout(200)
+      await shot('many')
+      // One of each kind, starred in the list, on its page, and on the page of its kanji.
+      for (const [typed, by] of [['学校', 'row'], ['てください', 'page'], ['ひまわり', 'row'], ['多少錢', 'phrase']]) {
+        await field.fill(typed)
+        if (by === 'row') await row.first().getByRole('button', { name: /^收藏/ }).click()
+        else {
+          await (by === 'phrase' ? row.filter({ hasText: '常用句' }) : row).first().getByRole('button').first().click()
+          await page.locator('.sheet').waitFor()
+          await page.waitForTimeout(700)
+          await shot(by)
+          heard.length = 0
+          await page.locator('.sheet').getByRole('button', { name: /^播放/ }).first().click()
+          await page.waitForTimeout(300)
+          check(heard.length, `${name}: ${typed} is silent`)
+          await page.locator('.sheet').getByRole('button', { name: /^收藏/ }).click()
+          await page.getByRole('button', { name: '關閉' }).click()
+          await page.waitForTimeout(600)
+        }
+      }
+      await field.fill('学校')
+      await row.filter({ hasText: '單字' }).first().getByRole('button').first().click()
+      await page.waitForTimeout(700)
+      await shot('word')
+      await page.locator('.find-kanji button').first().click()
+      await page.getByText('音讀').waitFor()
+      await page.waitForTimeout(500)
+      await shot('kanji')
+      await page.locator('.sheet').getByRole('button', { name: /^收藏/ }).click()
+      await page.getByRole('button', { name: /^回到/ }).click()
+      await page.getByText('裡面的漢字').waitFor()
+      await page.waitForTimeout(500)
+      await page.getByRole('button', { name: '關閉' }).click()
+      await page.waitForTimeout(600)
+      const names = ['字|学', '文|', '詞|向日葵|ひまわり', '句|', '詞|学校|がっこう']
+      const now = await saved()
+      check(now.length === 5 && names.every((n) => now.some((k) => k.startsWith(n))), `${name}: stars ${now}`)
+      await page.getByRole('button', { name: '清除' }).click()
+      await page.getByRole('heading', { name: /^收藏/ }).waitFor()
+      check((await row.count()) === 5 && (await row.first().innerText()).includes('漢字'), `${name}: the newest star is not first`)
+      await page.waitForTimeout(300)
+      await shot('stars')
+      await page.getByRole('button', { name: '練習收藏' }).click()
+      await study(page, shot, name)
+      await page.waitForTimeout(400)
+      await shot('done')
+      const cards = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('learnjpn')).study.cards))
+      check(cards.length > 2 && cards.every((c) => /学校|\|学:|\|文\|/.test(c)), `${name}: cards ${cards}`)
+      await page.getByRole('button', { name: '再練一輪' }).click()
+      await page.locator('.exercise[data-ex]').waitFor()
+      await page.waitForTimeout(600)
+      await page.getByRole('button', { name: '離開' }).click()
+      await page.getByRole('heading', { name: /^收藏/ }).waitFor()
+      await page.waitForTimeout(600)
+      await row.first().getByRole('button', { name: /^收藏/ }).click()
+      check((await saved()).length === 4 && (await row.count()) === 4, `${name}: a star cannot be taken away`)
+      await page.getByRole('button', { name: '返回' }).click()
+      await page.locator('.mountain').waitFor()
+      await ctx.close()
+    }))
+  },
   async songs() {
     const [small, normal, large] = [{ width: 375, height: 553 }, { width: 390, height: 664 }, { width: 440, height: 956 }]
     const runs = [
@@ -980,6 +1076,101 @@ const jobs = {
     console.log(`  native lesson: ${n} steps`)
     const s = await page.evaluate(() => ({ takes: window.takes, bytes: window.wavBytes, copy: sessionStorage.learnjpn === localStorage.learnjpn, felt: [...new Set(window.felt)] }))
     check(s.takes === 5 && s.bytes > 40000 && s.copy && ['LIGHT', 'MEDIUM', 'HEAVY', 'SUCCESS'].every((f) => s.felt.includes(f)), `native: ${JSON.stringify(s)}`)
+    await ctx.close()
+  },
+  /** The daily reminder in the iPhone app: asked for only when switched on, refused, allowed, moved, tapped and switched off. */
+  async remind() {
+    const today = await browser.newPage().then(async (p) => { const d = await p.evaluate(() => Math.round(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) / 864e5)); await p.close(); return d })
+    const cards = { 'あ:read': { box: 1, due: today }, 'い:read': { box: 1, due: today }, 'う:read': { box: 2, due: today + 3 } }
+    const { ctx, page, shot } = await open('remind', {}, { done: { 'h-a': 3 }, cards }, () => {
+      window.webkit = { messageHandlers: { bridge: {} } }
+      const methods = (...m) => [...m.map((name) => ({ name, rtype: 'promise' })), { name: 'addListener' }, { name: 'removeListener' }]
+      const app = (window.app = { calls: [], ears: new Map(), waiting: new Map(), says: sessionStorage.says ?? 'prompt', answer: 'denied' })
+      window.Capacitor = {
+        PluginHeaders: [{ name: 'LocalNotifications', methods: methods('schedule', 'cancel', 'checkPermissions', 'requestPermissions', 'removeAllDeliveredNotifications') }, { name: 'Preferences', methods: methods('get', 'set') }],
+        async nativeCallback(plugin, method, o, f) {
+          if (method === 'removeListener') return void app.ears.delete(o.callbackId)
+          app.ears.set(`${app.ears.size}`, f)
+          return `${app.ears.size - 1}`
+        },
+        async nativePromise(plugin, method, o) {
+          if (plugin === 'Preferences') return { value: null }
+          app.calls.push(method)
+          if (method === 'requestPermissions' && app.says === 'prompt') app.says = sessionStorage.says = app.answer
+          if (/Permissions$/.test(method)) return { display: app.says }
+          if (method === 'cancel') for (const n of o.notifications) app.waiting.delete(n.id)
+          if (method === 'schedule') for (const n of o.notifications) app.waiting.set(n.id, { ...n, at: n.schedule.at.getTime() })
+        },
+      }
+    })
+    const waiting = () => page.evaluate(() => [...app.waiting.values()].sort((a, b) => a.at - b.at))
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('learnjpn')).remind)
+    const flip = page.getByRole('switch', { name: /每天提醒我複習/ })
+    await page.getByRole('button', { name: '複習' }).click()
+    await flip.waitFor()
+    await page.waitForTimeout(600)
+    await shot('off')
+    check(!(await page.evaluate(() => app.calls)).includes('requestPermissions'), 'remind: asks for permission unasked')
+    await flip.click()
+    await page.getByText('iPhone 沒有允許通知').waitFor()
+    check(!(await flip.isChecked()) && !(await saved()) && !(await waiting()).length, 'remind: on although refused')
+    await shot('refused')
+    // Allowed in iOS's settings, then back in the app.
+    await page.evaluate(() => ((app.says = sessionStorage.says = 'granted'), document.dispatchEvent(new Event('visibilitychange'))))
+    await page.getByText('iPhone 沒有允許通知').waitFor({ state: 'hidden' })
+    await flip.click()
+    await page.getByLabel('提醒時間').waitFor()
+    await page.waitForTimeout(2500)
+    const at = (n) => new Date(n.at)
+    let list = await waiting()
+    check((await saved()) === '20:00' && list.length >= 13 && list.every((n) => at(n).getHours() === 20 && at(n).getMinutes() === 0), `remind: planned ${JSON.stringify(list.slice(0, 2))}`)
+    check(list.at(-1).title === '今天有 3 題要複習' && list[0].title === '今天有 2 題要複習', `remind: says ${list[0].title}, later ${list.at(-1).title}`)
+    await shot('on')
+    // A time that is still to come today, unless it is almost midnight.
+    await page.getByLabel('提醒時間').fill('23:58')
+    await page.waitForTimeout(2500)
+    list = await waiting()
+    check(list.length === 14 && list.every((n) => at(n).getHours() === 23 && at(n).getMinutes() === 58), `remind: ${list.length} after moving`)
+    // Leaving plans at once, and does not plan the same twice.
+    const before = await page.evaluate(() => app.calls.filter((c) => c === 'schedule').length)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    check((await page.evaluate(() => app.calls.filter((c) => c === 'schedule').length)) === before, 'remind: plans the same again')
+    await page.getByRole('button', { name: '假名' }).click()
+    await page.getByRole('button', { name: '設定' }).click()
+    await flip.waitFor()
+    await page.waitForTimeout(500)
+    await shot('settings')
+    // The learner taps the notification.
+    const tap = () => page.evaluate(() => app.ears.forEach((f) => f({ actionId: 'tap', notification: { id: 1 } })))
+    await tap()
+    await page.getByRole('heading', { name: '複習', exact: true }).waitFor()
+    await page.waitForTimeout(600)
+    await page.getByRole('button', { name: '查單字' }).click()
+    await page.getByRole('searchbox').waitFor()
+    await tap()
+    await page.getByRole('heading', { name: '複習', exact: true }).waitFor()
+    await page.waitForTimeout(600)
+    // In a lesson it changes nothing.
+    await page.getByRole('button', { name: '開始複習' }).click()
+    await page.locator('.exercise').waitFor()
+    await tap()
+    await page.waitForTimeout(300)
+    check(await page.locator('.exercise').count(), 'remind: a tap ends the lesson')
+    await play(page, async () => {})
+    await page.getByRole('button', { name: '完成' }).click()
+    await flip.waitFor()
+    await page.waitForTimeout(2500)
+    list = await waiting()
+    check(list.length === 13, `remind: ${list.length} left when today is done`)
+    // Started again it keeps what was planned and asks nothing.
+    await page.reload()
+    await page.getByRole('button', { name: '複習' }).click()
+    check(await flip.isChecked(), 'remind: forgotten')
+    check(!(await page.evaluate(() => app.calls)).includes('requestPermissions'), 'remind: asks again')
+    await page.waitForTimeout(600)
+    await flip.click()
+    await page.waitForTimeout(2500)
+    check(!(await waiting()).length && (await saved()) === null, 'remind: still planned after switching off')
     await ctx.close()
   },
   async sizes() {
